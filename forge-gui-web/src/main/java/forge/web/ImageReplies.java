@@ -80,6 +80,10 @@ final class ImageReplies implements IHasForgeLog {
                 GuiBase.getInterface().getImageFetcher().fetchSleeveArt(key, once);
             } else {
                 GuiBase.getInterface().getImageFetcher().fetchImage(key, once);
+                // It can have arrived since it was answered as missing, for a foil of the same card, and then the fetcher does not call back
+                if (ImageFiles.card(key) != null) {
+                    once.onImageFetched();
+                }
             }
         });
     }

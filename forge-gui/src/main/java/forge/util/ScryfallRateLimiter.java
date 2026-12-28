@@ -13,7 +13,7 @@ import java.util.concurrent.TimeUnit;
 public final class ScryfallRateLimiter {
     private static final String API_HOST_PREFIX = "https://api.scryfall.com/";
     private static final long SEARCH_INTERVAL_MS = 500;  // /cards/search, /cards/named -- 2/sec
-    private static final long DEFAULT_INTERVAL_MS = 100; // everything else -- 10/sec
+    private static final long DEFAULT_INTERVAL_MS = 125; // everything else -- 10/sec, with a margin because requests can bunch up on the way
     /** Fallback only -- Scryfall's 429 response almost always carries a Retry-After header, which takes priority. */
     private static final long DEFAULT_COOLDOWN_SECONDS = 30;
 
