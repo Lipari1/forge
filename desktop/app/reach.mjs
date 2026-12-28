@@ -48,10 +48,11 @@ const statusOf = (url, ip) => new Promise(done => {
   req.on('error', () => done(null));
 });
 
-/** 'up' when a guest can open the address, 'down' when Cloudflare says it leads nowhere, and 'unknown' when this computer cannot tell. */
-export async function reach(url) {
+/** 'up' when a guest can open the address, 'down' when Cloudflare says it leads nowhere, and 'unknown' when this computer cannot tell.
+ * askOwn is false for a name whose zone hands it to other name servers, which the zone's own would not answer for. */
+export async function reach(url, askOwn = true) {
   const { hostname } = new URL(url);
-  const own = await authority(hostname);
+  const own = askOwn ? await authority(hostname) : null;
   const found = own ? [own] : await Promise.all(RESOLVERS.map(service => resolve(service, hostname)));
   const ip = found.flat().find(Boolean);
   if (!ip) return found.includes(null) ? 'unknown' : 'down';

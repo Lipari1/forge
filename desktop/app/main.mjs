@@ -1,11 +1,13 @@
 // The desktop app. It runs the portal on this computer, opens a public address for it, and shows the game in a window.
 // The host plays through localhost, whose cookies and saved settings last. The public address, which changes, is only for guests.
+// Tailscale can give them one that does not change (funnel.mjs).
 
 import { app, BaseWindow, clipboard, dialog, ipcMain, Menu, powerSaveBlocker, shell, WebContentsView } from 'electron';
 import { randomBytes } from 'node:crypto';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { openFunnel } from './funnel.mjs';
 import { foundHere } from './reach.mjs';
 import { openTunnel } from './tunnel.mjs';
 
@@ -28,6 +30,10 @@ let hidden = false;
 /** What the bar says while there is no address, and what cloudflared wrote lately, for a report. */
 let trouble = null;
 const lines = [];
+/** The page on which the host must allow Tailscale's public links, while there is one. */
+let allowPage = null;
+const TAILSCALE = process.platform === 'win32' ? path.join(process.env.ProgramFiles ?? 'C:\\Program Files', 'Tailscale', 'tailscale.exe')
+  : process.env.TAILSCALE ?? '/usr/bin/tailscale';
 let window = null;
 let bar = null;
 let copied = null;
@@ -82,9 +88,54 @@ async function startPortal() {
   throw new Error(`Ports ${PORTS[0]} to ${PORTS.at(-1)} are all in use by other programs.`);
 }
 
+const choiceFile = () => path.join(app.getPath('userData'), 'link.json');
+/** Whether the host chose the fixed link. It is a choice, because someone can have Tailscale for something else. */
+function wantsFixed() {
+  try { return JSON.parse(readFileSync(choiceFile(), 'utf8')).fixed === true; } catch { return false; }
+}
+
+/** Opens the public address the host chose, in place of the one before. */
+function openLink() {
+  stopTunnel?.();
+  stopTunnel = null;
+  onAddress(null);
+  trouble = null;
+  allowPage = null;
+  const log = {
+    say: text => { trouble = text; showStatus(); },
+    line: text => { lines.push(`${new Date().toISOString().slice(11, 19)} ${text}`); lines.splice(0, lines.length - 80); },
+    ask: page => { allowPage = page; showStatus(); },
+  };
+  const cloudflared = path.join(RESOURCES, `cloudflared${EXE}`);
+  if (wantsFixed()) {
+    if (existsSync(TAILSCALE)) stopTunnel = openFunnel(TAILSCALE, port, onAddress, log);
+    else log.say('Tailscale is not installed any more. Click "Link settings".');
+  } else if (existsSync(cloudflared)) stopTunnel = openTunnel(cloudflared, port, onAddress, log);
+  showStatus();
+}
+
+/** Asks which kind of link the host wants. */
+async function chooseLink() {
+  const fixed = wantsFixed();
+  const installed = existsSync(TAILSCALE);
+  const action = fixed ? 'Use temporary links' : installed ? 'Use my fixed link' : 'Download Tailscale';
+  const warning = openTables().length ? '\n\nA table is open: guests who came by the link you have now will have to use the new one.' : '';
+  const { response } = await dialog.showMessageBox(window, {
+    type: 'info', buttons: [action, 'Cancel'], cancelId: 1, title: app.name,
+    message: fixed ? 'You use a fixed link, by Tailscale' : 'Get a link that never changes',
+    detail: fixed ? `Temporary links, by Cloudflare, need no account but change each time and can be slow to work.${warning}`
+      : installed ? `Your friends can keep it as a bookmark. It holds this computer's name in Tailscale, which becomes public. You can rename the computer on login.tailscale.com first.${warning}`
+        : 'It needs Tailscale, a free program, on this computer only. Your friends install nothing.\n\n1. Download and install Tailscale.\n2. Sign in to it.\n3. Come back here and click the same button.',
+  });
+  if (response !== 0) return;
+  if (!fixed && !installed) return void shell.openExternal('https://tailscale.com/download/windows');
+  writeFileSync(choiceFile(), JSON.stringify({ fixed: !fixed }));
+  openLink();
+}
+
 function showStatus() {
   if (!bar || bar.webContents.isDestroyed()) return;
-  bar.webContents.send('status', { online: !!address, hidden, trouble, table: openTables()[0]?.name ?? null, copied, invite: portal.accounts.invite });
+  bar.webContents.send('status', { online: !!address, hidden, trouble, allow: !!allowPage, fixed: wantsFixed(), table: openTables()[0]?.name ?? null, copied, invite: portal.accounts.invite });
 }
 
 async function openWindow() {
@@ -153,6 +204,8 @@ ipcMain.on('copy', (event, what) => {
   copiedTimer = setTimeout(() => { copied = null; showStatus(); }, 2000);
   showStatus();
 });
+ipcMain.on('link', () => { if (window) chooseLink(); });
+ipcMain.on('allow', () => { if (allowPage) shell.openExternal(allowPage); });
 ipcMain.on('tables', () => { if (window) window.contentView.children[0].webContents.loadURL(`${local()}/salons`); });
 
 async function check() {
@@ -188,11 +241,7 @@ else app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
   try {
     await startPortal();
-    const cloudflared = path.join(RESOURCES, `cloudflared${EXE}`);
-    if (!CHECK && existsSync(cloudflared)) stopTunnel = openTunnel(cloudflared, port, onAddress, {
-      say: text => { trouble = text; showStatus(); },
-      line: text => { lines.push(`${new Date().toISOString().slice(11, 19)} ${text}`); lines.splice(0, lines.length - 80); },
-    });
+    if (!CHECK) openLink();
     if (CHECK) {
       await check();
       console.log('Check passed.');

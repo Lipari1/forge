@@ -22,6 +22,8 @@
   <button id="tables">All tables</button>
   <span id="dot"></span>
   <span id="state" role="status">Getting your public link…</span>
+  <button id="allow" hidden>Open Tailscale's page</button>
+  <button id="link">Get a fixed link</button>
   <button id="report" hidden title="Copies what the link program wrote, to find out what is wrong">Copy report</button>
   <button id="code" title="Your friends need this code once, to create their account">Invite code</button>
   <button id="copy" disabled>Copy invite link</button>
@@ -30,12 +32,16 @@
   const write = (id, text) => { if (el(id).textContent !== text) el(id).textContent = text; };
   el('copy').onclick = () => host.copy('link');
   el('code').onclick = () => host.copy('code');
+  el('link').onclick = () => host.link();
+  el('allow').onclick = () => host.allow();
   el('report').onclick = () => host.copy('report');
   el('tables').onclick = () => host.tables();
-  host.onStatus(({ online, hidden, trouble, table, copied, invite }) => {
+  host.onStatus(({ online, hidden, trouble, allow, fixed, table, copied, invite }) => {
     document.body.classList.toggle('online', online);
     el('copy').disabled = !online;
     write('copy', copied === 'link' ? 'Link copied' : 'Copy invite link');
+    el('allow').hidden = !allow;
+    write('link', fixed ? 'Link settings' : 'Get a fixed link');
     el('report').hidden = online || !trouble;
     write('report', copied === 'report' ? 'Report copied' : 'Copy report');
     write('code', copied === 'code' ? 'Code copied' : `Code: ${invite}`);
