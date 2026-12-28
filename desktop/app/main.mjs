@@ -6,6 +6,7 @@ import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { foundHere } from './reach.mjs';
 import { openTunnel } from './tunnel.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -14,7 +15,7 @@ const EXE = process.platform === 'win32' ? '.exe' : '';
 const BAR = 44;
 const PORTS = [8421, 8422, 8423, 8424];
 /** How long a table that opens waits for the public address. Without it, the table still opens, for the host alone at first. */
-const ADDRESS_MS = 20_000;
+const ADDRESS_MS = 45_000;
 /** Opens a table without a window or a public address, and quits. The build uses it to check the finished app. */
 const CHECK = process.argv.includes('--check');
 
@@ -22,6 +23,8 @@ let portal = null;
 let stopTunnel = null;
 let port = 0;
 let address = null;
+/** Whether this network hides the address, which the host would otherwise take for a broken link. */
+let hidden = false;
 let window = null;
 let bar = null;
 let copied = null;
@@ -43,6 +46,8 @@ function inviteLink() {
 function onAddress(url) {
   address = url;
   portal.config.publicUrl = url;
+  hidden = false;
+  if (url) foundHere(url).then(found => { if (address === url) { hidden = !found; showStatus(); } });
   if (url) for (const go of waiting) go();
   showStatus();
 }
@@ -75,7 +80,7 @@ async function startPortal() {
 
 function showStatus() {
   if (!bar || bar.webContents.isDestroyed()) return;
-  bar.webContents.send('status', { online: !!address, table: openTables()[0]?.name ?? null, copied, invite: portal.accounts.invite });
+  bar.webContents.send('status', { online: !!address, hidden, table: openTables()[0]?.name ?? null, copied, invite: portal.accounts.invite });
 }
 
 async function openWindow() {

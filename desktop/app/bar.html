@@ -30,12 +30,14 @@
   el('copy').onclick = () => host.copy('link');
   el('code').onclick = () => host.copy('code');
   el('tables').onclick = () => host.tables();
-  host.onStatus(({ online, table, copied, invite }) => {
+  host.onStatus(({ online, hidden, table, copied, invite }) => {
     document.body.classList.toggle('online', online);
     el('copy').disabled = !online;
     write('copy', copied === 'link' ? 'Link copied' : 'Copy invite link');
     write('code', copied === 'code' ? 'Code copied' : `Code: ${invite}`);
-    write('state', !online ? 'Getting your public link…' : table ? `“${table}” is online. Send the link to your friends.` : 'Online. Open a table, then send the link to your friends.');
+    write('state', !online ? 'Getting your public link…'
+      : hidden ? 'This network cannot find your link. Your friends may still open it. If not, they can turn on secure DNS in their browser.'
+      : table ? `“${table}” is online. Send the link to your friends.` : 'Online. Open a table, then send the link to your friends.');
   });
 </script>
 </body>

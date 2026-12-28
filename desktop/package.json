@@ -4,6 +4,7 @@
   "scripts": {
     "prepare-files": "node prepare.mjs",
     "start": "electron app",
+    "test": "node --test test/*.test.mjs",
     "dist": "electron-builder --win --publish never"
   },
   "devDependencies": {

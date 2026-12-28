@@ -37,6 +37,15 @@ jobs:
       - name: Test the portal
         working-directory: portal
         run: npm test
+      - name: Test the check of the public address, against the real services
+        working-directory: desktop
+        run: |
+          node --input-type=module -e "
+            import { reach } from './app/reach.mjs';
+            const seen = [await reach('https://no-such-tunnel-for-this-test.trycloudflare.com'), await reach('https://www.cloudflare.com')];
+            console.log(seen.join(' '));
+            if (seen.join(' ') !== 'down up') process.exit(1);
+          "
       - name: Build the app
         working-directory: desktop
         run: |
