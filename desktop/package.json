@@ -1,0 +1,26 @@
+{
+  "name": "commander-tables-build",
+  "private": true,
+  "scripts": {
+    "prepare-files": "node prepare.mjs",
+    "start": "electron app",
+    "dist": "electron-builder --win --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "io.github.lipari1.commandertables",
+    "productName": "Commander Tables",
+    "directories": { "app": "app", "output": "dist" },
+    "extraResources": [
+      { "from": "../portal", "to": "portal", "filter": ["package.json", "server.mjs", "public/**"] },
+      { "from": "build/forge", "to": "forge" },
+      { "from": "build/jre", "to": "jre" },
+      { "from": "build", "to": ".", "filter": ["cloudflared*"] }
+    ],
+    "win": { "target": "nsis" },
+    "nsis": { "artifactName": "CommanderTables-Setup.${ext}", "oneClick": true, "perMachine": false, "createDesktopShortcut": "always" }
+  }
+}

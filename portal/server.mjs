@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const TARGET = path.join(HERE, '..', 'forge-gui-web', 'target');
+const WINDOWS = process.platform === 'win32';
 const number = (name, fallback) => (process.env[name] ? Number(process.env[name]) : fallback);
 
 /** Every setting, read from the environment. */
@@ -33,6 +34,9 @@ export function settings() {
     startMs: number('START_SECONDS', 120) * 1000,
     opensPerHour: number('OPENS_PER_HOUR', 20),
     jar: process.env.FORGE_JAR ?? null,
+    java: process.env.FORGE_JAVA ?? 'java',
+    /** Waited for before a table opens. The desktop app waits here for its public address, which goes in the invite links. */
+    beforeOpen: null,
     /** Tests replace the Java process by their own command. */
     command: null,
   };
@@ -63,7 +67,8 @@ export function createPortal(config) {
   const page = readFileSync(path.join(HERE, 'public', 'index.html'));
   const jar = config.command ? null : config.jar ?? findJar();
 
-  const secure = req => (config.publicUrl ? config.publicUrl.startsWith('https:') : config.trustProxy && req.headers['x-forwarded-proto'] === 'https');
+  // Behind a proxy the request decides, because the desktop app's host comes in directly over http and its guests over https
+  const secure = req => (config.trustProxy ? req.headers['x-forwarded-proto'] === 'https' : !!config.publicUrl?.startsWith('https:'));
   const setCookie = (req, name, value, age, httpOnly) =>
     `${name}=${value}; Path=/; Max-Age=${age}; SameSite=Lax${httpOnly ? '; HttpOnly' : ''}${secure(req) ? '; Secure' : ''}`;
 
@@ -93,9 +98,11 @@ export function createPortal(config) {
     const home = path.join(config.dataDir, 'profiles', profile);
     const pics = path.join(config.dataDir, 'pics');
     mkdirSync(pics, { recursive: true });
-    mkdirSync(path.join(home, '.cache', 'forge'), { recursive: true });
-    const link = path.join(home, '.cache', 'forge', 'pics');
-    if (!existsSync(link)) symlinkSync(pics, link);
+    const cache = WINDOWS ? path.join(home, 'Forge', 'Cache') : path.join(home, '.cache', 'forge');
+    mkdirSync(cache, { recursive: true });
+    const link = path.join(cache, 'pics');
+    // A junction, unlike a symbolic link, needs no special rights on Windows. Elsewhere the type is ignored
+    if (!existsSync(link)) symlinkSync(pics, link, 'junction');
     return home;
   }
 
@@ -107,10 +114,12 @@ export function createPortal(config) {
     try {
       table.port = await freePort();
       const home = homeOf(profile);
-      const [program, ...args] = config.command?.(table) ?? ['java', `-Xmx${config.tableMemory}`, `-Duser.home=${home}`, '-Djava.awt.headless=true',
+      const [program, ...args] = config.command?.(table) ?? [config.java, `-Xmx${config.tableMemory}`, `-Duser.home=${home}`, '-Djava.awt.headless=true',
         '-Dforge.web.noConsole=true', '-Dforge.web.noBrowser=true', '-Dforge.web.keepOpen=true',
         '-Dforge.web.bind=127.0.0.1', `-Dforge.web.port=${table.port}`, `-Dforge.web.publicUrl=${base}/t/${id}`, '-jar', jar];
-      table.process = spawn(program, args, { cwd: jar ? path.dirname(jar) : HERE, stdio: ['ignore', 'pipe', 'ignore'] });
+      table.process = spawn(program, args, { cwd: jar ? path.dirname(jar) : HERE, windowsHide: true,
+        // On Windows, Forge finds its folders by these variables and not by user.home
+        env: WINDOWS ? { ...process.env, APPDATA: home, LOCALAPPDATA: home } : process.env, stdio: ['ignore', 'pipe', 'ignore'] });
     } catch (e) {
       tables.delete(id);
       throw e;
@@ -224,6 +233,8 @@ export function createPortal(config) {
     }
     const name = typeof asked?.name === 'string' ? asked.name.replace(/\s+/g, ' ').trim().slice(0, 40) : '';
     if (!name) return send(res, 400, { error: 'Give your table a name.' });
+    // Before the limits are checked, so that two requests at once cannot both pass them
+    await config.beforeOpen?.();
     // A second Forge on the same folder would overwrite the first one's decks and preferences
     const mine = [...tables.values()].find(t => t.profile === profile);
     if (mine) return send(res, 409, { error: 'You already have a table open.', table: view(mine, profile) });

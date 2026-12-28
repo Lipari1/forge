@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="content-security-policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Commander Tables</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; height: 44px; display: flex; align-items: center; gap: 12px; padding: 0 12px; box-sizing: border-box; overflow: hidden;
+    background: #131822; border-bottom: 1px solid #323b4d; color: #a9b1c0; font: 14px/1 system-ui, sans-serif; user-select: none; }
+  button { font: inherit; font-weight: 600; height: 30px; padding: 0 14px; color: #e8ebf1; background: #2a3346; border: 1px solid #323b4d; border-radius: 7px; cursor: pointer; white-space: nowrap; }
+  #copy { min-width: 148px; color: #1d1705; background: #f2c14e; border-color: #f2c14e; }
+  #copy:disabled { opacity: .45; cursor: default; }
+  :focus-visible { outline: 2px solid #f2c14e; outline-offset: 2px; }
+  #dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: #d9a441; }
+  .online #dot { background: #5fc98a; }
+  #state { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.4; }
+</style>
+</head>
+<body>
+  <button id="tables">All tables</button>
+  <span id="dot"></span>
+  <span id="state" role="status">Getting your public link…</span>
+  <button id="copy" disabled>Copy invite link</button>
+<script>
+  const el = id => document.getElementById(id);
+  const write = (id, text) => { if (el(id).textContent !== text) el(id).textContent = text; };
+  el('copy').onclick = () => host.copy();
+  el('tables').onclick = () => host.tables();
+  host.onStatus(({ online, table, copied }) => {
+    document.body.classList.toggle('online', online);
+    el('copy').disabled = !online;
+    write('copy', copied ? 'Link copied' : 'Copy invite link');
+    write('state', !online ? 'Getting your public link…' : table ? `“${table}” is online. Send the link to your friends.` : 'Online. Open a table, then send the link to your friends.');
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,62 @@
+name: Desktop app
+
+# Builds the Windows app, opens a table with it to check that it works, and publishes its installer as the release "desktop".
+
+on:
+  push:
+    branches: [salons]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: desktop-app
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - run: git config --global core.longpaths true && git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build Forge
+        run: mvn -q -B -Pweb -pl forge-gui-web -am install -DskipTests
+      - name: Test the portal
+        working-directory: portal
+        run: npm test
+      - name: Build the app
+        working-directory: desktop
+        run: |
+          npm version --no-git-tag-version --allow-same-version --prefix app "1.0.$GITHUB_RUN_NUMBER"
+          npm ci
+          npm run prepare-files
+          npm run dist
+      - name: Open a table with the finished app
+        working-directory: desktop
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          $app = Start-Process "dist\win-unpacked\Commander Tables.exe" "--check" -Wait -PassThru -RedirectStandardOutput out.txt -RedirectStandardError err.txt
+          Get-Content out.txt, err.txt
+          if ($app.ExitCode -ne 0) { throw "The app could not open a table." }
+      - name: Publish the installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view desktop >/dev/null 2>&1 || gh release create desktop --target "$GITHUB_SHA" --title "Commander Tables for Windows" \
+            --notes "Download CommanderTables-Setup.exe and open it. Your friends need nothing: they open the link you send them."
+          gh release upload desktop desktop/dist/CommanderTables-Setup.exe --clobber

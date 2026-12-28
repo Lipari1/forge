@@ -1,0 +1,190 @@
+// The desktop app. It runs the portal on this computer, opens a public address for it, and shows the game in a window.
+// The host plays through localhost, whose cookies and saved settings last. The public address, which changes, is only for guests.
+
+import { app, BaseWindow, clipboard, dialog, ipcMain, Menu, powerSaveBlocker, shell, WebContentsView } from 'electron';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { openTunnel } from './tunnel.mjs';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const RESOURCES = app.isPackaged ? process.resourcesPath : path.join(HERE, '..', 'build');
+const EXE = process.platform === 'win32' ? '.exe' : '';
+const BAR = 44;
+const PORTS = [8421, 8422, 8423, 8424];
+/** How long a table that opens waits for the public address. Without it, the table still opens, for the host alone at first. */
+const ADDRESS_MS = 20_000;
+/** Opens a table without a window or a public address, and quits. The build uses it to check the finished app. */
+const CHECK = process.argv.includes('--check');
+
+let portal = null;
+let stopTunnel = null;
+let port = 0;
+let address = null;
+let window = null;
+let bar = null;
+let copied = null;
+let quitting = false;
+const waiting = new Set();
+
+const local = () => `http://localhost:${port}`;
+const openTables = () => [...(portal?.tables.values() ?? [])].filter(t => t.state !== 'closing');
+
+/** What guests are sent: the open table's link, or the list of tables. */
+function inviteLink() {
+  const [table] = openTables();
+  return address && (table ? `${address}/t/${table.id}` : address);
+}
+
+function onAddress(url) {
+  address = url;
+  portal.config.publicUrl = url;
+  if (url) for (const go of waiting) go();
+  showStatus();
+}
+
+const addressReady = () => address ? null : new Promise(resolve => {
+  const go = () => { clearTimeout(timer); waiting.delete(go); resolve(); };
+  const timer = setTimeout(go, ADDRESS_MS);
+  waiting.add(go);
+});
+
+async function startPortal() {
+  const { createPortal, settings } = await import(pathToFileURL(path.join(app.isPackaged ? RESOURCES : path.join(HERE, '..', '..'), 'portal', 'server.mjs')));
+  const config = {
+    ...settings(), host: '127.0.0.1', publicUrl: null, trustProxy: true, maxTables: 2, beforeOpen: CHECK ? null : addressReady,
+    dataDir: path.join(app.getPath('userData'), 'data'),
+    jar: path.join(RESOURCES, 'forge', 'forge.jar'), java: path.join(RESOURCES, 'jre', 'bin', `java${EXE}`),
+  };
+  portal = { ...createPortal(config), config };
+  // The same port each time, because the browser keeps the player's settings by address
+  for (const candidate of PORTS) {
+    const taken = await new Promise(resolve => {
+      const failed = () => resolve(true);
+      portal.server.once('error', failed);
+      portal.server.listen(candidate, '127.0.0.1', () => { portal.server.off('error', failed); resolve(false); });
+    });
+    if (!taken) { port = candidate; return; }
+  }
+  throw new Error(`Ports ${PORTS[0]} to ${PORTS.at(-1)} are all in use by other programs.`);
+}
+
+function showStatus() {
+  if (!bar || bar.webContents.isDestroyed()) return;
+  bar.webContents.send('status', { online: !!address, table: openTables()[0]?.name ?? null, copied: !!copied });
+}
+
+function openWindow() {
+  window = new BaseWindow({ width: 1500, height: 900, minWidth: 900, minHeight: 600, backgroundColor: '#161b25', title: app.name, show: false });
+  bar = new WebContentsView({ webPreferences: { preload: path.join(HERE, 'preload.cjs') } });
+  const game = new WebContentsView();
+  window.contentView.addChildView(game);
+  window.contentView.addChildView(bar);
+  const layout = () => {
+    const { width, height } = window.getContentBounds();
+    const top = window.isFullScreen() ? 0 : BAR;
+    bar.setBounds({ x: 0, y: 0, width, height: top });
+    game.setBounds({ x: 0, y: top, width, height: height - top });
+  };
+  for (const event of ['resize', 'enter-full-screen', 'leave-full-screen']) window.on(event, layout);
+  layout();
+
+  bar.webContents.loadFile(path.join(HERE, 'bar.html'));
+  bar.webContents.on('did-finish-load', showStatus);
+  game.webContents.loadURL(local());
+  game.webContents.once('did-finish-load', () => { window.show(); game.webContents.focus(); });
+  // Pages from elsewhere open in the player's own browser, never in this window
+  const outside = url => { if (/^https?:\/\//.test(url)) shell.openExternal(url); };
+  game.webContents.setWindowOpenHandler(({ url }) => { outside(url); return { action: 'deny' }; });
+  game.webContents.on('will-navigate', (event, url) => {
+    if (new URL(url).origin === local()) return;
+    event.preventDefault();
+    outside(url);
+  });
+  // The page may ask to keep a player from leaving a game. The app asks for itself, in one place
+  game.webContents.on('will-prevent-unload', event => event.preventDefault());
+  for (const { webContents } of [game, bar]) {
+    webContents.on('before-input-event', (event, input) => {
+      if (input.type !== 'keyDown') return;
+      if (input.key === 'F11') window.setFullScreen(!window.isFullScreen());
+      else if (input.key === 'F12' && input.control) game.webContents.openDevTools();
+      else return;
+      event.preventDefault();
+    });
+  }
+  window.on('close', event => {
+    if (quitting || !openTables().length) return;
+    const answer = dialog.showMessageBoxSync(window, {
+      type: 'question', buttons: ['Quit', 'Keep playing'], defaultId: 1, cancelId: 1, title: app.name,
+      message: 'A table is open. Quit anyway?', detail: 'The game ends for everyone at the table.',
+    });
+    if (answer !== 0) event.preventDefault();
+  });
+  window.on('closed', () => { window = null; bar = null; });
+}
+
+ipcMain.on('copy', () => {
+  const link = inviteLink();
+  if (!link) return;
+  clipboard.writeText(link);
+  clearTimeout(copied);
+  copied = setTimeout(() => { copied = null; showStatus(); }, 2000);
+  showStatus();
+});
+ipcMain.on('tables', () => { if (window) window.contentView.children[0].webContents.loadURL(`${local()}/salons`); });
+
+async function check() {
+  const reply = await fetch(`${local()}/api/tables`, {
+    method: 'POST', body: JSON.stringify({ name: 'Check' }),
+    headers: { 'content-type': 'application/json', origin: local(), cookie: 'profile=00000000-0000-4000-8000-000000000000' },
+  });
+  if (!reply.ok) throw new Error(`The table was refused: ${await reply.text()}`);
+  for (let i = 0; i < 120; i++) {
+    const [table] = openTables();
+    if (!table) throw new Error('The table ended while it was starting.');
+    if (table.state === 'ready') return;
+    await new Promise(resolve => { setTimeout(resolve, 1000); });
+  }
+  throw new Error('The table did not start in two minutes.');
+}
+
+function stop() {
+  stopTunnel?.();
+  // The portal's own stop waits on a signal, which this process does not live to see through
+  for (const table of portal?.tables.values() ?? []) table.process?.kill();
+}
+
+app.on('will-quit', stop);
+app.on('before-quit', () => { quitting = !window; });
+app.on('window-all-closed', () => app.quit());
+app.on('second-instance', () => { if (window?.isMinimized()) window.restore(); window?.focus(); });
+
+if (!CHECK && !app.requestSingleInstanceLock()) app.quit();
+else app.whenReady().then(async () => {
+  Menu.setApplicationMenu(null);
+  try {
+    await startPortal();
+    const cloudflared = path.join(RESOURCES, `cloudflared${EXE}`);
+    if (!CHECK && existsSync(cloudflared)) stopTunnel = openTunnel(cloudflared, port, onAddress);
+    if (CHECK) {
+      await check();
+      console.log('Check passed.');
+      stop();
+      return app.exit(0);
+    }
+  } catch (e) {
+    console.error(e);
+    if (CHECK) { stop(); return app.exit(1); }
+    dialog.showErrorBox(app.name, `The game could not start.\n\n${e.message}`);
+    return app.quit();
+  }
+  openWindow();
+  let awake = null;
+  setInterval(() => {
+    showStatus();
+    // A sleeping computer would drop every guest
+    const busy = openTables().length > 0;
+    if (busy && awake === null) awake = powerSaveBlocker.start('prevent-app-suspension');
+    else if (!busy && awake !== null) { powerSaveBlocker.stop(awake); awake = null; }
+  }, 1500);
+});

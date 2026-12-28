@@ -1,0 +1,11 @@
+{
+  "name": "commander-tables",
+  "productName": "Commander Tables",
+  "version": "1.0.0",
+  "description": "Hosts Commander tables and shares them by a link",
+  "author": "Lipari1",
+  "license": "GPL-3.0",
+  "private": true,
+  "type": "module",
+  "main": "main.mjs"
+}

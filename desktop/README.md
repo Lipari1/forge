@@ -1,0 +1,31 @@
+# Desktop app
+
+A Windows app that hosts tables from your own computer. It starts the [portal](../portal/README.md), opens a free public address with a [Cloudflare quick tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/), and shows the game in a window. Friends join with a link, in their browser.
+
+- The installer is on the repository's Releases page. `.github/workflows/desktop-app.yml` builds it on each push to `salons`.
+- The public address changes each time the app starts. The host's decks do not: they are in `%APPDATA%\Commander Tables\data`.
+- Closing the app ends its games.
+
+## Build it yourself
+
+On Windows, with a JDK 21 in `JAVA_HOME`, Maven and Node 22. From the root of the repository:
+
+```bash
+mvn -Pweb -pl forge-gui-web -am install -DskipTests
+```
+
+Then in `desktop`:
+
+```bash
+npm ci
+```
+
+```bash
+npm run prepare-files
+```
+
+```bash
+npm run dist
+```
+
+`npm start` runs the app without building an installer. It needs the first two steps.
