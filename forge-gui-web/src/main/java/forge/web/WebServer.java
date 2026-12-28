@@ -46,6 +46,7 @@ import io.netty.util.concurrent.GlobalEventExecutor;
 import java.io.File;
 import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -65,6 +66,10 @@ public final class WebServer implements AutoCloseable, IHasForgeLog {
     private static final String DECKS = "/decks/";
     /** Whether a request came from a browser on this machine, not from another machine or through a tunnel. */
     private static final AttributeKey<Boolean> LOCAL = AttributeKey.valueOf("forge.local");
+    /** Who the portal says is calling. Null without a portal. */
+    private static final AttributeKey<PortalPlayer> PLAYER = AttributeKey.valueOf("forge.portalPlayer");
+    /** Whether the table portal (portal/server.mjs) starts this process and lets players in by their accounts. Only it knows the join token. */
+    private static final boolean PORTAL = Boolean.getBoolean("forge.web.portal");
     private static final AttributeKey<Boolean> KEEP_ALIVE = AttributeKey.valueOf("forge.keepAlive");
     /** For content that never changes at its address, such as a card picture of one printing or a hashed script chunk. The browser keeps it permanently. */
     static final String KEEP_FOREVER = "public, max-age=31536000, immutable";
@@ -92,9 +97,24 @@ public final class WebServer implements AutoCloseable, IHasForgeLog {
     public interface Endpoint {
         /** The id tells browsers apart across a reload. local says the browser is on this machine. */
         void connected(BrowserChannel channel, String clientId, boolean local);
+        /** The same, for a player whose account the portal has checked. */
+        default void connected(final BrowserChannel channel, final PortalPlayer player) {
+            connected(channel, player.id(), false);
+        }
         void disconnected(BrowserChannel channel);
         void onMessage(BrowserChannel channel, JsonObject message);
     }
+
+    /** A player the portal let in. id is the account's, and mayHost is true only for the account that opened the table. */
+    public record PortalPlayer(String id, String name, boolean mayHost) {
+        private static PortalPlayer of(final FullHttpRequest req) {
+            final String id = req.headers().get("X-Portal-Id");
+            final String name = req.headers().get("X-Portal-Name");
+            return id == null || name == null ? null
+                    : new PortalPlayer(id, URLDecoder.decode(name, StandardCharsets.UTF_8), "1".equals(req.headers().get("X-Portal-Host")));
+        }
+    }
+
     public WebServer(final Endpoint endpoint, final String token) throws InterruptedException {
         this(endpoint, token, configuredPort());
     }
@@ -319,6 +339,13 @@ public final class WebServer implements AutoCloseable, IHasForgeLog {
                 }
                 // A program's socket never gets the host's rights, wherever it runs
                 ctx.channel().attr(LOCAL).set(!program && fromThisMachine(ctx, req));
+                final PortalPlayer player = PORTAL ? PortalPlayer.of(req) : null;
+                if (PORTAL && socket && player == null) {
+                    req.release();
+                    respond(ctx, HttpResponseStatus.FORBIDDEN, new byte[0], "text/plain");
+                    return;
+                }
+                ctx.channel().attr(PLAYER).set(player);
                 ctx.channel().attr(KEEP_ALIVE).set(HttpUtil.isKeepAlive(req));
                 if (!routed) {
                     routed = true;
@@ -500,8 +527,14 @@ public final class WebServer implements AutoCloseable, IHasForgeLog {
                         ch.writeAndFlush(new CloseWebSocketFrame(CLOSED_BY_SERVER, null)).addListener(ChannelFutureListener.CLOSE);
                     }
                 };
-                final String id = param(new QueryStringDecoder(done.requestUri()), "client");
-                endpoint.connected(browser, id == null ? "" : id, Boolean.TRUE.equals(ch.attr(LOCAL).get()));
+                final PortalPlayer player = ch.attr(PLAYER).get();
+                if (player != null) {
+                    // The account says whose seat this is. The id the browser sends could be another player's
+                    endpoint.connected(browser, player);
+                } else {
+                    final String id = param(new QueryStringDecoder(done.requestUri()), "client");
+                    endpoint.connected(browser, id == null ? "" : id, Boolean.TRUE.equals(ch.attr(LOCAL).get()));
+                }
                 // A proxy between the server and the browser drops a socket that stays silent too long, as it does while a player thinks
                 pings = ctx.executor().scheduleAtFixedRate(() -> ch.writeAndFlush(new PingWebSocketFrame()),
                         PING_SECONDS, PING_SECONDS, TimeUnit.SECONDS);

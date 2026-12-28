@@ -1,6 +1,8 @@
 import type { GameType } from '../protocol';
+import { noteStored } from '../storage';
 
-// A guest's decks are stored in this browser per site address. The same host reached by a different address shows none of them
+// A guest's decks are stored in this browser per site address. The same host reached by a different address shows none of them,
+// unless the portal keeps them with the player's account (sync.ts)
 
 export interface DeviceDeck {
   id: string;
@@ -42,9 +44,12 @@ export function listDeviceDecks(): Promise<DeviceDeck[]> {
 
 /** Stores a deck. Returns false if the browser could not store it. */
 export async function putDeviceDeck(deck: DeviceDeck): Promise<boolean> {
-  return await run<IDBValidKey | null>('readwrite', store => store.put(deck), null) !== null;
+  const saved = await run<IDBValidKey | null>('readwrite', store => store.put(deck), null) !== null;
+  noteStored();
+  return saved;
 }
 
 export async function deleteDeviceDeck(id: string): Promise<void> {
   await run('readwrite', store => store.delete(id), undefined);
+  noteStored();
 }

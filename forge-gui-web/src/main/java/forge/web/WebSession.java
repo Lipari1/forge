@@ -15,6 +15,7 @@ import forge.util.IHasForgeLog;
 import forge.util.Localizer;
 import forge.util.LogSafe;
 import forge.util.storage.IStorage;
+import forge.web.WebServer.PortalPlayer;
 import forge.web.campaign.Campaign;
 import forge.web.campaign.CampaignSession;
 import forge.web.campaign.planarconquest.ConquestGame;
@@ -145,6 +146,8 @@ public final class WebSession implements IHasForgeLog {
     private volatile PlayerSettings settings = PlayerSettings.fresh();
     /** The name this browser chose to play under. Null until it chooses one. */
     private volatile String name;
+    /** The account the portal let in, or null without a portal. */
+    private volatile PortalPlayer account;
     /** The avatar chosen next to the name, held here before any seat exists. Null until it chooses one. */
     private volatile Integer avatar;
     /** A guest's last chosen sleeve, from its browser. Null until it chooses one, and the seat then keeps the sleeve it was given. */
@@ -222,6 +225,23 @@ public final class WebSession implements IHasForgeLog {
     CampaignSession addCampaign(final String name, final Campaign mode) {
         modes.put(name, mode);
         return campaigns;
+    }
+
+    /** The portal says who this is. The account's name is the player's name, and the account that opened the table takes the host's seat. */
+    void identify(final PortalPlayer player) {
+        account = player;
+        if (name == null && nameProblem(player.name()) == null) {
+            name = player.name();
+        }
+        if (player.mayHost()) {
+            sessions.claimHost(this);
+        }
+    }
+
+    /** Behind a portal, only the account that opened the table may host it. The table runs in that account's own Forge profile. */
+    boolean mayHost() {
+        final PortalPlayer who = account;
+        return who == null || who.mayHost();
     }
 
     /** Takes the host's seat. Host dialogs go to whoever holds the seat, so they are sent to this session. */
@@ -638,7 +658,9 @@ public final class WebSession implements IHasForgeLog {
     }
 
     /** Takes the name this browser asked for, unless the name has a problem. A guest waiting for a name then takes its seat. */
-    private void rename(final BrowserChannel channel, final String wanted, final Integer face, final Integer back) {
+    private void rename(final BrowserChannel channel, final String asked, final Integer face, final Integer back) {
+        // An account's player keeps the account's name, so nobody passes for another player. A name the table already uses leaves the choice open
+        final String wanted = account != null && name != null ? name : asked;
         final String problem = nameProblem(wanted);
         if (problem != null) {
             channel.send(error(problem));
@@ -692,7 +714,7 @@ public final class WebSession implements IHasForgeLog {
 
     void applySeat(final BrowserChannel channel, final SetSeat seat) {
         // The name on the player's own seat is the name they play under, so it follows the same rules as the first name they chose
-        if (seat.name() != null && seat.index() == local.webSeat()) {
+        if (seat.name() != null && seat.index() == local.webSeat() && account == null) {
             final String problem = nameProblem(seat.name());
             if (problem != null) {
                 // Match setup has no line for errors, and the seat keeps its old name, so a notice is enough
@@ -701,7 +723,7 @@ public final class WebSession implements IHasForgeLog {
                 name = seat.name().trim();
                 lobby.setName(seat.index(), name);
             }
-        } else if (seat.name() != null) {
+        } else if (seat.name() != null && seat.index() != local.webSeat()) {
             lobby.setName(seat.index(), seat.name());
         }
         if (seat.deck() != null) {
@@ -730,7 +752,7 @@ public final class WebSession implements IHasForgeLog {
         final Stage now = stage;
         return new Hello(screen(now), now instanceof Playing p && p.spectating(), isHost,
                 // Nobody becomes host by arriving, so a browser is offered the host's seat whenever it is free
-                !isHost && sessions.hostSeatFree(), needsHostPassword(),
+                !isHost && mayHost() && sessions.hostSeatFree(), needsHostPassword(),
                 // A game with no invited players has nobody to talk to, so the browser hides the chat completely
                 invited(now) || !isHost,
                 playerName(),

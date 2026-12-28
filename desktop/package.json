@@ -15,7 +15,7 @@
     "productName": "Commander Tables",
     "directories": { "app": "app", "output": "dist" },
     "extraResources": [
-      { "from": "../portal", "to": "portal", "filter": ["package.json", "server.mjs", "public/**"] },
+      { "from": "../portal", "to": "portal", "filter": ["package.json", "server.mjs", "accounts.mjs", "public/**"] },
       { "from": "build/forge", "to": "forge" },
       { "from": "build/jre", "to": "jre" },
       { "from": "build", "to": ".", "filter": ["cloudflared*"] }

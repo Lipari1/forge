@@ -16,6 +16,7 @@ import forge.web.protocol.ToBrowser.Address;
 import forge.web.protocol.ToBrowser.ChatLine;
 import forge.web.protocol.ToBrowser.Person;
 import forge.web.protocol.ToBrowser.Presence;
+import forge.web.WebServer.PortalPlayer;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -74,11 +75,23 @@ final class WebHub implements WebServer.Endpoint, IHasForgeLog {
 
     @Override
     public void connected(final BrowserChannel channel, final String clientId, final boolean local) {
+        arrived(channel, clientId, local, null);
+    }
+
+    @Override
+    public void connected(final BrowserChannel channel, final PortalPlayer player) {
+        arrived(channel, player.id(), false, player);
+    }
+
+    private void arrived(final BrowserChannel channel, final String clientId, final boolean local, final PortalPlayer player) {
         final WebSession session = sessionFor(channel, clientId, local);
         if (session == null) {
             netLog.warn("Turned a browser away: {} are already here.", MOST_SESSIONS);
             channel.close();
             return;
+        }
+        if (player != null) {
+            session.identify(player);
         }
         // A tab replaced by this one is ignored until its socket closes
         byChannel.values().removeIf(s -> s == session);
@@ -111,6 +124,9 @@ final class WebHub implements WebServer.Endpoint, IHasForgeLog {
     synchronized boolean claimHost(final WebSession session) {
         if (host != null) {
             return host == session;
+        }
+        if (!session.mayHost()) {
+            return false;
         }
         host = session;
         session.becomeHost();

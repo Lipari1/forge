@@ -15,7 +15,15 @@
   .lead { margin: 8px 0 32px; color: var(--soft); max-width: 56ch; }
   form { display: flex; flex-wrap: wrap; gap: 14px; align-items: end; padding: 20px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
   .name { flex: 1 1 240px; display: grid; gap: 6px; font-size: 14px; color: var(--soft); }
-  input[type=text] { width: 100%; padding: 10px 12px; font: inherit; color: var(--ink); background: #131822; border: 1px solid var(--line); border-radius: 8px; }
+  input[type=text], input[type=password] { width: 100%; padding: 10px 12px; font: inherit; color: var(--ink); background: #131822; border: 1px solid var(--line); border-radius: 8px; }
+  .card { max-width: 440px; display: grid; gap: 14px; align-items: stretch; }
+  .card .name { flex: none; }
+  .me { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 0 0 28px; }
+  .me b { overflow-wrap: anywhere; }
+  .link { min-height: 0; padding: 4px 0; background: none; border: 0; color: var(--gold); font-weight: 400; text-decoration: underline; text-underline-offset: 3px; }
+  .code { font: 600 18px/1.4 ui-monospace, monospace; letter-spacing: .06em; user-select: all; }
+  .bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin: 0 0 14px; }
+  .small { min-height: 36px; padding: 5px 12px; font-size: 14px; }
   .private { display: flex; gap: 8px; align-items: center; min-height: 46px; }
   button, .button { display: inline-block; padding: 10px 18px; min-height: 46px; font: inherit; font-weight: 600; text-decoration: none; color: var(--ink); background: #2a3346; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
   .primary { color: #1d1705; background: var(--gold); border-color: var(--gold); }
@@ -38,17 +46,61 @@
 <main>
   <h1>Commander Tables</h1>
   <p class="lead">Open a table, send your friends the link and play in the browser. The game enforces the rules.</p>
-  <form id="open">
-    <label class="name">Table name
-      <input type="text" name="name" maxlength="40" required autocomplete="off" placeholder="Friday night Commander">
-    </label>
-    <label class="private"><input type="checkbox" name="private"> Private (link only)</label>
-    <button class="primary">Open a table</button>
-  </form>
   <p id="note" role="status"></p>
-  <div class="head"><h2>Open tables</h2><span class="soft" id="count"></span></div>
-  <ul id="tables"></ul>
-  <p class="empty" id="empty" hidden>No tables are open yet. Open the first one.</p>
+
+  <section id="door" hidden>
+    <form id="signin" class="card">
+      <h2 id="door-title">Sign in</h2>
+      <p class="soft" id="door-why" hidden></p>
+      <label class="name">Name
+        <input type="text" name="name" maxlength="20" required autocomplete="username">
+      </label>
+      <label class="name" id="door-password">Password
+        <input type="password" name="password" maxlength="200" required autocomplete="current-password">
+      </label>
+      <label class="name" id="door-code" hidden>Invite code
+        <input type="text" name="code" maxlength="20" autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX">
+      </label>
+      <button class="primary" id="door-go">Sign in</button>
+      <button type="button" class="link" id="door-switch">New here? Create an account</button>
+    </form>
+  </section>
+
+  <section id="inside" hidden>
+    <p class="me"><span>Signed in as <b id="who"></b></span>
+      <button type="button" class="link" id="edit">Account settings</button>
+      <button type="button" class="link" id="out">Sign out</button></p>
+    <form id="settings" class="card" hidden>
+      <h2>Account settings</h2>
+      <label class="name">Name
+        <input type="text" name="name" maxlength="20" required autocomplete="username">
+      </label>
+      <label class="name" id="current">Current password, to change it
+        <input type="password" name="current" maxlength="200" autocomplete="current-password">
+      </label>
+      <label class="name">New password (leave empty to keep it)
+        <input type="password" name="password" minlength="8" maxlength="200" autocomplete="new-password">
+      </label>
+      <button class="primary">Save</button>
+    </form>
+    <form id="open">
+      <label class="name">Table name
+        <input type="text" name="name" maxlength="40" required autocomplete="off" placeholder="Friday night Commander">
+      </label>
+      <label class="private"><input type="checkbox" name="private"> Private (link only)</label>
+      <button class="primary">Open a table</button>
+    </form>
+    <div class="head"><h2>Open tables</h2><span class="soft" id="count"></span></div>
+    <ul id="tables"></ul>
+    <p class="empty" id="empty" hidden>No tables are open yet. Open the first one.</p>
+    <section id="players" hidden>
+      <div class="head"><h2>Players</h2></div>
+      <p class="bar"><span>Invite code</span><span class="code" id="invite"></span>
+        <button type="button" class="small" id="renew">Change the code</button></p>
+      <p class="soft">A friend needs this code once, to create an account. Changing it keeps the accounts that exist.</p>
+      <ul id="accounts"></ul>
+    </section>
+  </section>
   <footer>
     Powered by <a href="https://github.com/Card-Forge/forge">Forge</a>, free software under the GPL-3.0 license (<a href="https://github.com/Lipari1/forge">this site's source code</a>).
     A free fan project, not approved or endorsed by Wizards of the Coast. Magic: The Gathering is a trademark of Wizards of the Coast.
@@ -60,6 +112,104 @@
   const form = el('open');
   const waitingFor = location.pathname.startsWith('/t/') ? location.pathname.slice(3) : null;
   let entering = null;
+
+  let me = null;
+  let creating = false;
+  let setup = false;
+
+  /** Sends a request to the portal. A refusal is thrown with the reason to show. */
+  async function ask(address, method = 'GET', body) {
+    let reply;
+    try {
+      reply = await fetch(address, { method, ...(body && { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }) });
+    } catch {
+      throw new Error('The server is not responding. Try again.');
+    }
+    const answer = await reply.json().catch(() => ({ error: 'The server is not responding. Try again.' }));
+    // Signed out elsewhere, or the account was removed
+    if (reply.status === 401 && me) location.reload();
+    if (!reply.ok) throw new Error(answer.error);
+    return answer;
+  }
+  /** Runs what a button does, and shows why it failed. */
+  const doing = act => async e => {
+    e?.preventDefault();
+    const button = e?.submitter;
+    if (button) button.disabled = true;
+    say('');
+    try { await act(e); } catch (problem) { say(problem.message); }
+    if (button) button.disabled = false;
+  };
+
+  function showDoor() {
+    const door = el('signin');
+    el('door').hidden = false;
+    el('door-title').textContent = setup ? 'What should we call you?' : creating ? 'Create your account' : 'Sign in';
+    el('door-why').hidden = !setup && !creating;
+    el('door-why').textContent = setup ? 'This is your computer, so you need no password. Your friends will see this name.'
+      : 'Your decks are saved with your account. Your host gives you the invite code.';
+    el('door-password').hidden = setup;
+    door.password.required = !setup;
+    door.password.minLength = creating ? 8 : 0;
+    door.password.autocomplete = creating ? 'new-password' : 'current-password';
+    el('door-code').hidden = !creating;
+    door.code.required = creating;
+    el('door-go').textContent = setup ? 'Continue' : creating ? 'Create account' : 'Sign in';
+    el('door-switch').hidden = setup;
+    el('door-switch').textContent = creating ? 'I already have an account' : 'New here? Create an account';
+    door.name.focus();
+  }
+  el('door-switch').onclick = () => { creating = !creating; say(''); showDoor(); };
+  el('signin').onsubmit = doing(async () => {
+    const { name, password, code } = el('signin');
+    await ask(setup || creating ? '/api/register' : '/api/sign-in', 'POST', { name: name.value, password: password.value, code: code.value });
+    // Opens the address again, which may be a table's link
+    location.reload();
+  });
+  el('out').onclick = doing(async () => { await ask('/api/sign-out', 'POST', {}); location.assign('/'); });
+  el('edit').onclick = () => { el('settings').hidden = !el('settings').hidden; };
+  el('settings').onsubmit = doing(async () => {
+    const { name, current, password } = el('settings');
+    const change = {};
+    if (name.value.trim() !== me.name) change.name = name.value;
+    if (password.value) Object.assign(change, { password: password.value, current: current.value });
+    await ask('/api/me', 'POST', change);
+    location.reload();
+  });
+
+  function player(a) {
+    const li = document.createElement('li');
+    const name = document.createElement('b');
+    name.className = 'what';
+    name.textContent = a.name + (a.owner ? ' (host)' : '');
+    li.append(name);
+    if (a.owner) return li;
+    const button = (text, act) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'small';
+      b.textContent = text;
+      b.onclick = doing(act);
+      return b;
+    };
+    li.append(button('New password', async () => {
+      if (!confirm(`Give ${a.name} a new password? The old one stops working.`)) return;
+      const { password } = await ask(`/api/accounts/${a.id}/reset`, 'POST', {});
+      prompt(`${a.name}'s new password. Send it to them: it is shown only once.`, password);
+    }), button('Remove', async () => {
+      if (!confirm(`Remove ${a.name}'s account? They can no longer sign in or reach their decks.`)) return;
+      await ask(`/api/accounts/${a.id}`, 'DELETE');
+      await showPlayers();
+    }));
+    return li;
+  }
+  async function showPlayers() {
+    const { invite, accounts } = await ask('/api/accounts');
+    el('invite').textContent = invite;
+    el('accounts').replaceChildren(...accounts.map(player));
+    el('players').hidden = false;
+  }
+  el('renew').onclick = doing(async () => { await ask('/api/invite', 'POST', {}); await showPlayers(); });
 
   const message = document.cookie.match(/(?:^|; )message=(\w+)/)?.[1];
   document.cookie = 'message=; Path=/; Max-Age=0';
@@ -84,14 +234,14 @@
     what.append(name, line);
     const acts = document.createElement('div');
     acts.className = 'acts';
-    if (t.mine) {
+    if (t.mine || me.owner) {
       const shut = document.createElement('button');
       shut.textContent = 'Close';
-      shut.onclick = async () => {
+      shut.onclick = doing(async () => {
         if (!confirm(`Close “${t.name}”? The game in progress will be lost.`)) return;
-        await fetch(`/api/tables/${t.id}`, { method: 'DELETE' });
-        refresh();
-      };
+        await ask(`/api/tables/${t.id}`, 'DELETE');
+        await refresh();
+      });
       acts.append(shut);
     }
     if (t.open || (t.mine && t.state === 'ready')) {
@@ -109,9 +259,9 @@
   async function refresh() {
     let answer;
     try {
-      answer = await (await fetch('/api/tables')).json();
-    } catch {
-      return say('The server is not responding. Trying again…');
+      answer = await ask('/api/tables');
+    } catch (e) {
+      return say(e.message);
     }
     const mine = answer.tables.find(t => t.mine);
     if (entering && mine?.state === 'ready') return location.assign(`/t/${mine.id}`);
@@ -132,14 +282,11 @@
     form.querySelector('button').disabled = true;
     say('');
     try {
-      const reply = await fetch('/api/tables', {
-        method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ name: form.name.value, public: !form.private.checked }),
-      });
-      const answer = await reply.json();
-      if (reply.ok) { entering = answer.table.id; say('Your table is starting. This takes a few seconds.'); } else say(answer.error);
-    } catch {
-      say('The server is not responding. Try again.');
+      const answer = await ask('/api/tables', 'POST', { name: form.name.value, public: !form.private.checked });
+      entering = answer.table.id;
+      say('Your table is starting. This takes a few seconds.');
+    } catch (problem) {
+      say(problem.message);
     }
     refresh();
   };
@@ -150,8 +297,22 @@
     if (reply?.type === 'opaqueredirect') location.reload();
   }
 
-  refresh();
-  setInterval(() => { refresh(); if (waitingFor && message === 'soon') knock(); }, 2000);
+  async function begin() {
+    const answer = await ask('/api/me');
+    me = answer.account;
+    setup = answer.setup;
+    if (!me) return showDoor();
+    el('inside').hidden = false;
+    el('who').textContent = me.name;
+    // At the host's own computer nobody is signed out: the window signs itself in
+    el('out').hidden = answer.here;
+    el('settings').name.value = me.name;
+    el('current').hidden = !me.password;
+    await refresh();
+    setInterval(() => { refresh(); if (waitingFor && message === 'soon') knock(); }, 2000);
+    if (me.owner) await showPlayers();
+  }
+  begin().catch(e => say(e.message));
 </script>
 </body>
 </html>

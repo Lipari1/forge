@@ -15,6 +15,8 @@ sudo bash install.sh play.example.com
 
 It replaces `/etc/caddy/Caddyfile`, so use a server that hosts no other site.
 
+The script ends with an invite code. Create your own account first, because the first account manages the others. Then give the code to your friends.
+
 ## Afterwards
 
 Update to the latest version. This ends the games in progress:
@@ -29,4 +31,4 @@ See what the site is doing:
 sudo journalctl -u forge-portal -f
 ```
 
-The settings, such as how many tables can be open, are in `/etc/forge-portal.env`. The hosts' decks are in `/var/lib/forge/portal`: that is the folder to back up.
+The settings, such as how many tables can be open, are in `/etc/forge-portal.env`. The accounts and everyone's decks are in `/var/lib/forge/portal`: that is the folder to back up.

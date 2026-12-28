@@ -4,10 +4,14 @@ import { listDeviceDecks, putDeviceDeck, type DeviceDeck } from './deck/devicede
 import { saveText } from './dom';
 
 const APP = 'forge-web';
-// The browser's client id and a half-typed importer list are not the player's settings
-const LEFT_OUT = ['forge.clientId', 'forge.importDraft'];
+/** The account whose decks and settings this browser holds. */
+export const ACCOUNT_KEY = 'forge.account';
+/** Set while a change has not reached the account. */
+export const UNSAVED_KEY = 'forge.unsaved';
+// The browser's client id, a half-typed importer list and the marks for the account's copy are not the player's settings
+const LEFT_OUT = ['forge.clientId', 'forge.importDraft', ACCOUNT_KEY, UNSAVED_KEY];
 
-interface Backup {
+export interface Backup {
   app: string;
   version: number;
   storage: Record<string, string>;
@@ -35,8 +39,8 @@ export function readBackup(text: string): Backup | null {
   }
 }
 
-/** Saves the backup file for the player. If the browser blocks storage, the file has no stored values. */
-export async function exportBackup(): Promise<void> {
+/** Everything this browser holds for its player. If the browser blocks storage, there are no stored values. */
+export async function currentBackup(): Promise<Backup> {
   const storage: Record<string, string> = {};
   try {
     for (let i = 0; i < localStorage.length; i++) {
@@ -46,7 +50,12 @@ export async function exportBackup(): Promise<void> {
   } catch {
     // Blocked storage has nothing to export
   }
-  saveText(JSON.stringify(backupOf(storage, await listDeviceDecks()), null, 2), 'forge-web-settings.json', 'application/json');
+  return backupOf(storage, await listDeviceDecks());
+}
+
+/** Saves the backup file for the player. */
+export async function exportBackup(): Promise<void> {
+  saveText(JSON.stringify(await currentBackup(), null, 2), 'forge-web-settings.json', 'application/json');
 }
 
 /** What an import did: restored the file, refused a file that is not a backup, or could not save all of it. */
@@ -58,6 +67,8 @@ export async function importBackup(text: string): Promise<ImportResult> {
   if (!backup) return 'notBackup';
   try {
     for (const [key, value] of Object.entries(backup.storage)) localStorage.setItem(key, value);
+    // The page reloads before the account's copy is written, so the next page writes it instead of loading the old one
+    if (localStorage.getItem(ACCOUNT_KEY)) localStorage.setItem(UNSAVED_KEY, '1');
   } catch {
     return 'notSaved';
   }

@@ -94,6 +94,12 @@ systemctl reload-or-restart caddy
 for _ in $(seq 20); do
   if curl -fs -o /dev/null http://127.0.0.1:8080/; then
     say "Done. The site is at https://$domain"
+    # Until an account exists, whoever has the code becomes the owner
+    code=$(sed -n 's/^ *"invite": "\([A-Z0-9-]*\)".*/\1/p' "$DATA/portal/accounts.json" 2>/dev/null || true)
+    if [ -n "$code" ]; then
+      echo "Invite code: $code"
+      echo "Create your own account first: the first account manages the others. Then give the code to your friends."
+    fi
     echo "If it does not open, check that the domain points to this server. The certificate can take a minute."
     exit 0
   fi

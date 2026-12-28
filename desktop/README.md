@@ -4,6 +4,7 @@ A Windows app that hosts tables from your own computer. It starts the [portal](.
 
 - The installer is on the repository's Releases page. `.github/workflows/desktop-app.yml` builds it on each push to `salons`.
 - The public address changes each time the app starts. The host's decks do not: they are in `%APPDATA%\Commander Tables\data`.
+- The host's window signs itself in. Friends create an account with the invite code shown in the bar, and their decks come back with it when the address changes. See [Accounts](../portal/README.md#accounts).
 - Closing the app ends its games.
 
 ## Build it yourself

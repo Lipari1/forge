@@ -9,10 +9,23 @@ export function stored(key: string): string | null {
   }
 }
 
+let changed: (() => void) | null = null;
+
+/** Calls back after each change to what this browser stores. sync.ts then copies it to the player's account. */
+export function onStored(callback: () => void): void {
+  changed = callback;
+}
+
+export function noteStored(): void {
+  changed?.();
+}
+
 export function store(key: string, value: string | null): void {
   try {
+    if (localStorage.getItem(key) === value) return;
     if (value === null) localStorage.removeItem(key);
     else localStorage.setItem(key, value);
+    changed?.();
   } catch {
     // Storage is blocked, so the value is not saved
   }

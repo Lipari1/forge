@@ -2,7 +2,8 @@
 // It uses the JDK in JAVA_HOME, so run it on the system the app is for.
 
 import { execFileSync } from 'node:child_process';
-import { chmodSync, cpSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { chmodSync, cpSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -40,7 +41,15 @@ run(jdk('jlink'), ['--add-modules', 'java.se,jdk.unsupported,jdk.crypto.ec,jdk.z
   '--output', path.join(BUILD, 'jre')]);
 
 console.log('cloudflared');
+// One known version, checked against its hash, so that a replaced download cannot end up in the app. Update all three together
+const VERSION = '2026.12.2';
+const [file, hash] = WINDOWS
+  ? ['cloudflared-windows-amd64.exe', '6957105acaf646bd45a85f651057bde93738a7124dc41d6324f8abfe530a7264']
+  : ['cloudflared-linux-amd64', '758796d8fdea3c095a6899865e50a7a80b99d12d63a6e0e881ac14dcb1da51c2'];
 const tunnel = path.join(BUILD, `cloudflared${EXE}`);
-const file = WINDOWS ? 'cloudflared-windows-amd64.exe' : 'cloudflared-linux-amd64';
-run('curl', ['-fsSL', '-o', tunnel, `https://github.com/cloudflare/cloudflared/releases/latest/download/${file}`]);
+run('curl', ['-fsSL', '-o', tunnel, `https://github.com/cloudflare/cloudflared/releases/download/${VERSION}/${file}`]);
+if (createHash('sha256').update(readFileSync(tunnel)).digest('hex') !== hash) {
+  rmSync(tunnel);
+  throw new Error('The downloaded cloudflared is not the expected file.');
+}
 chmodSync(tunnel, 0o755);

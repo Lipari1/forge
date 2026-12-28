@@ -29,7 +29,26 @@ public final class WebMain implements IHasForgeLog {
 
     private WebMain() {}
 
+    /** The portal holds this process's input open. When it closes, the portal is gone, even if it was killed, and nobody can reach this table any more. */
+    private static void endWithThePortal() {
+        final Thread watch = new Thread(() -> {
+            try {
+                while (System.in.read() >= 0) {
+                    // Nothing is sent. Only the end matters
+                }
+            } catch (final IOException e) {
+                // A broken input means the same as a closed one
+            }
+            System.exit(0);
+        }, "PortalWatch");
+        watch.setDaemon(true);
+        watch.start();
+    }
+
     public static void main(final String[] args) throws Exception {
+        if (Boolean.getBoolean("forge.web.portal")) {
+            endWithThePortal();
+        }
         BugReporter.initSentry();
         final WebGuiBase ui = new WebGuiBase();
         GuiBase.setInterface(ui);

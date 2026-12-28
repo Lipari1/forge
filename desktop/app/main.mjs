@@ -2,6 +2,7 @@
 // The host plays through localhost, whose cookies and saved settings last. The public address, which changes, is only for guests.
 
 import { app, BaseWindow, clipboard, dialog, ipcMain, Menu, powerSaveBlocker, shell, WebContentsView } from 'electron';
+import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -24,7 +25,10 @@ let address = null;
 let window = null;
 let bar = null;
 let copied = null;
+let copiedTimer = null;
 let quitting = false;
+/** Signs this window in as the host. It is new each time, and only this window's cookie holds it. */
+const ownerSecret = randomBytes(32).toString('base64url');
 const waiting = new Set();
 
 const local = () => `http://localhost:${port}`;
@@ -52,8 +56,8 @@ const addressReady = () => address ? null : new Promise(resolve => {
 async function startPortal() {
   const { createPortal, settings } = await import(pathToFileURL(path.join(app.isPackaged ? RESOURCES : path.join(HERE, '..', '..'), 'portal', 'server.mjs')));
   const config = {
-    ...settings(), host: '127.0.0.1', publicUrl: null, trustProxy: true, maxTables: 2, beforeOpen: CHECK ? null : addressReady,
-    dataDir: path.join(app.getPath('userData'), 'data'),
+    ...settings(), host: '127.0.0.1', publicUrl: null, trustProxy: true, maxTables: 2, beforeOpen: CHECK ? null : addressReady, ownerSecret,
+    dataDir: path.join(app.getPath('userData'), CHECK ? 'check' : 'data'),
     jar: path.join(RESOURCES, 'forge', 'forge.jar'), java: path.join(RESOURCES, 'jre', 'bin', `java${EXE}`),
   };
   portal = { ...createPortal(config), config };
@@ -71,10 +75,10 @@ async function startPortal() {
 
 function showStatus() {
   if (!bar || bar.webContents.isDestroyed()) return;
-  bar.webContents.send('status', { online: !!address, table: openTables()[0]?.name ?? null, copied: !!copied });
+  bar.webContents.send('status', { online: !!address, table: openTables()[0]?.name ?? null, copied, invite: portal.accounts.invite });
 }
 
-function openWindow() {
+async function openWindow() {
   window = new BaseWindow({ width: 1500, height: 900, minWidth: 900, minHeight: 600, backgroundColor: '#161b25', title: app.name, show: false });
   bar = new WebContentsView({ webPreferences: { preload: path.join(HERE, 'preload.cjs') } });
   const game = new WebContentsView();
@@ -91,6 +95,12 @@ function openWindow() {
 
   bar.webContents.loadFile(path.join(HERE, 'bar.html'));
   bar.webContents.on('did-finish-load', showStatus);
+  const { session } = game.webContents;
+  await session.cookies.set({ url: local(), name: 'owner', value: ownerSecret, httpOnly: true, sameSite: 'lax' });
+  // The game needs none of the camera, the microphone, the location and the like
+  const allowed = new Set(['clipboard-sanitized-write', 'fullscreen']);
+  session.setPermissionRequestHandler((contents, permission, reply) => reply(allowed.has(permission)));
+  session.setPermissionCheckHandler((contents, permission) => allowed.has(permission));
   game.webContents.loadURL(local());
   game.webContents.once('did-finish-load', () => { window.show(); game.webContents.focus(); });
   // Pages from elsewhere open in the player's own browser, never in this window
@@ -123,21 +133,24 @@ function openWindow() {
   window.on('closed', () => { window = null; bar = null; });
 }
 
-ipcMain.on('copy', () => {
-  const link = inviteLink();
-  if (!link) return;
-  clipboard.writeText(link);
-  clearTimeout(copied);
-  copied = setTimeout(() => { copied = null; showStatus(); }, 2000);
+ipcMain.on('copy', (event, what) => {
+  const text = what === 'code' ? portal.accounts.invite : inviteLink();
+  if (!text) return;
+  clipboard.writeText(text);
+  copied = what === 'code' ? 'code' : 'link';
+  clearTimeout(copiedTimer);
+  copiedTimer = setTimeout(() => { copied = null; showStatus(); }, 2000);
   showStatus();
 });
 ipcMain.on('tables', () => { if (window) window.contentView.children[0].webContents.loadURL(`${local()}/salons`); });
 
 async function check() {
-  const reply = await fetch(`${local()}/api/tables`, {
+  const post = address => fetch(`${local()}${address}`, {
     method: 'POST', body: JSON.stringify({ name: 'Check' }),
-    headers: { 'content-type': 'application/json', origin: local(), cookie: 'profile=00000000-0000-4000-8000-000000000000' },
+    headers: { 'content-type': 'application/json', origin: local(), cookie: `owner=${ownerSecret}` },
   });
+  if (!portal.accounts.owner()) await post('/api/register');
+  const reply = await post('/api/tables');
   if (!reply.ok) throw new Error(`The table was refused: ${await reply.text()}`);
   for (let i = 0; i < 120; i++) {
     const [table] = openTables();
@@ -178,7 +191,7 @@ else app.whenReady().then(async () => {
     dialog.showErrorBox(app.name, `The game could not start.\n\n${e.message}`);
     return app.quit();
   }
-  openWindow();
+  await openWindow();
   let awake = null;
   setInterval(() => {
     showStatus();
