@@ -1,0 +1,29 @@
+[Unit]
+Description=Forge table portal
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=forge
+Group=forge
+WorkingDirectory=/opt/forge
+EnvironmentFile=/etc/forge-portal.env
+# Only Caddy, on this machine, can reach the portal
+Environment=HOST=127.0.0.1 PORT=8080 TRUST_PROXY=1 DATA_DIR=/var/lib/forge/portal
+ExecStart=/opt/forge/forge-gui-web/node/node portal/server.mjs
+Restart=on-failure
+RestartSec=3
+# Running out of memory in one table ends that table and not the site
+OOMPolicy=continue
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+ReadWritePaths=/var/lib/forge
+
+[Install]
+WantedBy=multi-user.target
