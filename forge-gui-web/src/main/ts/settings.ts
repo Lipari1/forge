@@ -270,19 +270,20 @@ export function onServerSettings(values: ServerSettings | undefined): void {
 /** Sends the server the settings this guest's browser stored. It runs before any game opens, so the game starts with them. */
 export function restoreGuestSettings(): void {
   for (const [key, value] of Object.entries(guestSettings())) {
-    if (byKey.get(key)?.server || key.startsWith('SHORTCUT_') || key === AUTO_PASS) {
-      saveOnServer(key, String(value));
-    }
+    if (key === AUTO_PASS_SAVED) saveOnServer(AUTO_PASS, String(value));
+    else if (byKey.get(key)?.server || key.startsWith('SHORTCUT_')) saveOnServer(key, String(value));
   }
 }
 
 // The match's auto-pass button sets this server setting. It has no row in the options, so its value comes with the match's controls
 const AUTO_PASS = 'autoPassNoActions';
+/** Where a guest's browser keeps it. Browsers used to keep it under the server's name, and stored off there without being asked, when off was the default. */
+const AUTO_PASS_SAVED = 'autoPass';
 
 /** Keeps a guest's auto-pass choice in its browser, as set() keeps its other server settings. */
 export function rememberGuestAutoPass(on: boolean): void {
-  if (guest && guestSettings()[AUTO_PASS] !== on) {
-    rememberGuest(AUTO_PASS, on);
+  if (guest && guestSettings()[AUTO_PASS_SAVED] !== on) {
+    rememberGuest(AUTO_PASS_SAVED, on);
   }
 }
 

@@ -329,3 +329,10 @@ export function attackTargets(model: Model, player: PlayerView | undefined): num
   return derefAll(model, player?.Opponents).filter(p => !p.HasLost).flatMap(p => [p.$key,
     ...zone(model, p, 'Battlefield').filter(c => /Planeswalker|Battle/.test(stateOf(model, c).Type ?? '')).map(c => c.$key)]);
 }
+
+/** The key of the stack's top item while you may pass until the stack is empty, or null. You need priority with something on the stack. */
+export function resolvableStack(model: Model): number | null {
+  const prompt = model.prompt;
+  if (model.spectating || stackPick(model) || !prompt?.priority || !prompt.ok?.enabled || prompt.ok.kind !== 'ok') return null;
+  return game(model)?.Stack?.[0]?.ref ?? null;
+}

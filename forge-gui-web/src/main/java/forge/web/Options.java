@@ -195,13 +195,15 @@ public final class Options implements IHasForgeLog {
         }
     }
 
-    /** Gives a game this player's settings, with two exceptions. Auto-pass always respects the interrupts. Playable cards and the lands that auto-tap would use are always highlighted. */
+    /** Gives a game this player's settings, with two exceptions. Auto-pass never stops for the interrupts. Playable cards and the lands that auto-tap would use are always highlighted. */
     public static void applyAll(final PlayerSettings player, final IGameController controller) {
         // Each setting is pushed after the engine sets its first values from the shared preferences, so a guest plays by its own settings
         for (final FPref pref : YieldController.SYNCED_PREFS) {
-            final boolean always = pref == FPref.YIELD_AUTO_PASS_RESPECTS_INTERRUPTS || pref == FPref.UI_SHOW_ACTIONABLE_HIGHLIGHTS
+            final boolean always = pref == FPref.UI_SHOW_ACTIONABLE_HIGHLIGHTS
                     || pref == FPref.UI_SHOW_AUTOTAP_PREVIEW;
-            applyTo(controller, pref, always ? "true" : player.get(pref));
+            // An interrupt gives a player with nothing to play a prompt with no answer but to pass, so it stops only the passes a player started
+            final String value = pref == FPref.YIELD_AUTO_PASS_RESPECTS_INTERRUPTS ? "false" : always ? "true" : player.get(pref);
+            applyTo(controller, pref, value);
         }
         applyTo(controller, FPref.UI_AUTO_DECISION_MODE, player.get(FPref.UI_AUTO_DECISION_MODE));
     }

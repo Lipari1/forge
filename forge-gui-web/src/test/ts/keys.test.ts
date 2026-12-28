@@ -26,6 +26,17 @@ describe('keyCommand', () => {
     expect(keyCommand(ESCAPE, playing({ prompt: { cancel: { label: '', enabled: true } } }), ui, KEYS, {})).toBe('cancel');
     expect(keyCommand(ESCAPE, playing({ prompt: { cancel: { label: '', enabled: true, kind: 'alphaStrike' } } }), ui, KEYS, {})).toBeNull();
   });
+
+  it('resolves the whole stack on Shift and OK only while you have priority with something on it', () => {
+    const press = { ...ESCAPE, key: ' ', code: 32, shift: true };
+    const prompt = { priority: true, ok: { label: 'OK', enabled: true, kind: 'ok' } } as Partial<Prompt>;
+    const model = playing({ prompt });
+    expect(keyCommand(press, model, ui, KEYS, {})).toBe('ok');
+    model.objects.set(1, { $key: 1, Stack: [{ ref: 5 }] } as never);
+    model.root = 1;
+    expect(keyCommand(press, model, ui, KEYS, {})).toBe('resolveAll');
+    expect(keyCommand({ ...press, shift: false }, model, ui, KEYS, {})).toBe('ok');
+  });
 });
 
 describe('rebind', () => {

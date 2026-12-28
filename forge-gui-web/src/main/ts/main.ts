@@ -1,7 +1,7 @@
 // The controller. It is the only place that talks to the server, and it draws the model once per frame
 
 import { connect } from './net';
-import { createModel, applyState, cardMenu, concedingEndsGame, isLocal, oldestRequest, players, stackPick } from './model';
+import { createModel, applyState, cardMenu, concedingEndsGame, isLocal, oldestRequest, players, resolvableStack, stackPick } from './model';
 // The campaigns and their modes. A build without a mode removes its line
 import './campaign/register';
 import './planarconquest/register';
@@ -231,6 +231,12 @@ function runKey(command: KeyCommand): void {
     case 'editorUndo': actions.editorUndo(); break;
     case 'declineHostChoice': if (model.hostChoice) actions.answerHostChoice(model.hostChoice.id, []); break;
     case 'ok': pressPromptButton('ok'); actions.ok(); break;
+    case 'resolveAll': {
+      const top = resolvableStack(model);
+      pressPromptButton('resolve-all');
+      if (top !== null) actions.stackYield(top, 'yieldToStack');
+      break;
+    }
     case 'cancel': {
       pressPromptButton('cancel');
       const pick = stackPick(model);

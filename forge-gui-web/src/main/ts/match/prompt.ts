@@ -1,7 +1,7 @@
 // The prompt shows the game's question and its buttons. It is at the bottom of the side column, or in the dock on a phone. Its border glows while the game waits on you, and its rail says whose move it is
 
 import { cardImageSrc, hideOnError, setImage, setSymbolText } from '../images';
-import { askingCard, cardPrompt, deref, game, me, oldestRequest, stackPick, stackTopSource, stateOf, type Model } from '../model';
+import { askingCard, resolvableStack, cardPrompt, deref, game, me, oldestRequest, stackPick, stackTopSource, stateOf, type Model } from '../model';
 import { playerAvatarUrl } from '../avatarsleeves';
 import { hoverable, inspectCard } from '../preview';
 import { longPress } from '../press';
@@ -123,6 +123,7 @@ function drawPrompt(model: Model, actions: Actions): void {
       <div class="choose-players" hidden></div>
       <div class="buttons">
         <button class="ok primary"><span class="label"></span><kbd>Space</kbd></button>
+        <button class="resolve-all" hidden disabled><span class="label"></span></button>
         <button class="cancel"><span class="label"></span><kbd>Esc</kbd></button>
       </div>`;
     tools = q(root, '.tools');
@@ -160,6 +161,14 @@ function drawPrompt(model: Model, actions: Actions): void {
   const okKey = q(root, '.buttons .ok kbd');
   okKey.textContent = keyName(keys.ok);
   okKey.hidden = !keys.ok;
+  const all = q<HTMLButtonElement>(root, '.resolve-all');
+  // It is offered for one item too, because a trigger often brings the next one only as it resolves
+  const top = resolvableStack(model);
+  all.hidden = all.disabled = top === null;
+  q(all, '.label').textContent = t('lblWebPromptResolveAll');
+  all.title = t('lblWebPromptResolveAllTip', `Shift+${keyName(keys.ok || 'Enter')}`);
+  // It stops if an opponent casts a spell or activates an ability, as the yield settings say
+  all.onclick = () => { if (top !== null) actions.stackYield(top, 'yieldToStack'); };
   if (model.prompt !== shown) {
     shown = model.prompt;
     root.classList.remove('open');

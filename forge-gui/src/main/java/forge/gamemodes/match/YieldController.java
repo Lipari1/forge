@@ -555,7 +555,8 @@ public class YieldController {
         if (local == null) return;
         boolean isOpponent = !si.getActivatingPlayer().getView().equals(local);
 
-        if (isOpponent && getBoolPref(FPref.YIELD_INTERRUPT_ON_OPPONENT_SPELL)) {
+        // A trigger is neither cast nor activated, and has a setting of its own below
+        if (isOpponent && !si.isTrigger() && getBoolPref(FPref.YIELD_INTERRUPT_ON_OPPONENT_SPELL)) {
             applyInterrupt();
             return;
         }

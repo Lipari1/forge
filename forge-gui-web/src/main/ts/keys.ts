@@ -1,12 +1,12 @@
 // Decides what each key does, checking the top layer first, so a key does exactly one thing. Escape is the exception: a Preact dialog or menu closes on it by itself
 
-import { cardMenu, cardPrompt, oldestRequest, stackPick, type Model } from './model';
+import { cardMenu, cardPrompt, oldestRequest, resolvableStack, stackPick, type Model } from './model';
 import { modes } from './campaign/modes';
 import type { UiState } from './ui';
 
 export type KeyCommand =
   | 'closeOptions' | 'closeConcede' | 'closeGameMenu' | 'closeVolume' | 'closeHandSettings' | 'closeStackMenu' | 'closeStops' | 'closeZones' | 'closePicker' | 'declineHostChoice'
-  | 'ok' | 'cancel' | 'nextFace' | 'cardText' | 'startMatch'
+  | 'ok' | 'resolveAll' | 'cancel' | 'nextFace' | 'cardText' | 'startMatch'
   | 'closeCardMenu' | `pickCardMenu${Digit}` | `pickChoice${Digit}` | 'continueScene' | 'castWithoutCost' | 'castWithCost' | 'closeReveal' | 'confirmRequest' | 'foldRequest' | 'unfoldRequest' | 'editorUndo' | 'closeImporter' | 'closeBrowse' | 'back'
   | ShortcutCommand;
 
@@ -233,6 +233,8 @@ export function keyCommand(press: KeyPress, model: Model, ui: UiState, keys: Key
   }
   const prompt = model.prompt;
   if (shortcut === 'SHORTCUT_ALPHASTRIKE') return prompt?.cancel?.enabled && prompt.cancel.kind === 'alphaStrike' ? 'cancel' : null;
+  // The OK key with Shift resolves the whole stack
+  if (ok && press.shift && resolvableStack(model) !== null) return 'resolveAll';
   if (ok && prompt?.ok?.enabled) return 'ok';
   // Escape means cancel, so it never triggers the alpha strike button
   if (escape && prompt?.cancel?.enabled && prompt.cancel.kind !== 'alphaStrike') return 'cancel';

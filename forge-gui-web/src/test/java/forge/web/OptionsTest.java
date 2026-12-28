@@ -81,4 +81,26 @@ public class OptionsTest {
             prefs.save();
         }
     }
+
+    // Fails if auto-pass starts off for a guest or a host, or comes back on after the host turned it off
+    @Test
+    public void autoPassStartsOnAndStaysOffOnceTurnedOff() {
+        Assert.assertTrue(PlayerSettings.fresh().getBoolean(FPref.YIELD_AUTO_PASS_NO_ACTIONS));
+        final PlayerSettings host = PlayerSettings.saved();
+        final String before = host.get(FPref.YIELD_AUTO_PASS_NO_ACTIONS);
+        final String started = host.get(FPref.WEB_AUTO_PASS_STARTED);
+        try {
+            host.set(FPref.WEB_AUTO_PASS_STARTED, false);
+            host.set(FPref.YIELD_AUTO_PASS_NO_ACTIONS, false);
+            PlayerSettings.startAutoPass();
+            Assert.assertTrue(host.getBoolean(FPref.YIELD_AUTO_PASS_NO_ACTIONS));
+            host.set(FPref.YIELD_AUTO_PASS_NO_ACTIONS, false);
+            PlayerSettings.startAutoPass();
+            Assert.assertFalse(host.getBoolean(FPref.YIELD_AUTO_PASS_NO_ACTIONS));
+        } finally {
+            host.set(FPref.YIELD_AUTO_PASS_NO_ACTIONS, before);
+            host.set(FPref.WEB_AUTO_PASS_STARTED, started);
+            host.save();
+        }
+    }
 }

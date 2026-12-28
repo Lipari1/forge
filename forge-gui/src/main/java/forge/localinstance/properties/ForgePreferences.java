@@ -155,6 +155,8 @@ public class ForgePreferences extends AbstractPreferences<ForgePreferences.FPref
         YIELD_INTERRUPT_ON_REVEAL ("false"),
         YIELD_INTERRUPT_ON_MASS_REMOVAL ("false"),
         YIELD_AUTO_PASS_NO_ACTIONS ("false"),
+        /** Whether the web version has turned auto-pass on for this profile. It does so once, so turning it off lasts. */
+        WEB_AUTO_PASS_STARTED ("false"),
         YIELD_AUTO_PASS_RESPECTS_INTERRUPTS ("false"),
         YIELD_AVAILABLE_ACTIONS_BUDGET_MS ("0"),
         YIELD_SKIP_PHASE_DELAY ("false"),

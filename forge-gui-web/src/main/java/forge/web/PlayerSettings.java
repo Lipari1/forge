@@ -20,9 +20,21 @@ public final class PlayerSettings {
         return new PlayerSettings(null);
     }
 
-    /** A guest's settings, starting from Forge's defaults. */
+    /** A guest's settings, starting from Forge's defaults, but with auto-pass on. */
     static PlayerSettings fresh() {
-        return new PlayerSettings(new EnumMap<>(FPref.class));
+        final Map<FPref, String> own = new EnumMap<>(FPref.class);
+        own.put(FPref.YIELD_AUTO_PASS_NO_ACTIONS, "true");
+        return new PlayerSettings(own);
+    }
+
+    /** Turns auto-pass on the first time a host's profile is used on the web. The profile may hold Forge's default, off, as a saved value. */
+    static void startAutoPass() {
+        final PlayerSettings host = saved();
+        if (!host.getBoolean(FPref.WEB_AUTO_PASS_STARTED)) {
+            host.set(FPref.YIELD_AUTO_PASS_NO_ACTIONS, true);
+            host.set(FPref.WEB_AUTO_PASS_STARTED, true);
+            host.save();
+        }
     }
 
     public synchronized String get(final FPref pref) {

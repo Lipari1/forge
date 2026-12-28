@@ -234,3 +234,9 @@ input.level:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 
 #prompt .choose-player { display: flex; align-items: center; gap: 7px; padding: 3px 10px 3px 3px; border-radius: 999px; font-size: 12.5px; font-weight: 600; }
 #prompt .choose-player img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; }
 #prompt .choose-player:hover { border-color: var(--accent-2); }
+
+/* With something on the stack, the two ways to resolve share the first row and the other answer goes below them */
+#prompt .resolve-all { flex: 1 1 0; }
+#prompt .buttons:has(.resolve-all:not([hidden])) { gap: 6px; }
+#prompt .buttons:has(.resolve-all:not([hidden])) :is(.ok, .resolve-all) { flex: 1 1 calc(50% - 3px); padding: 0 6px; }
+#prompt .buttons:has(.resolve-all:not([hidden])) .cancel { flex: 1 0 100%; min-height: 30px; }
