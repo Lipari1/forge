@@ -117,7 +117,9 @@ public final class WebServer implements AutoCloseable, IHasForgeLog {
                         ch.pipeline().addLast(new HttpServerCodec(), new HttpObjectAggregator(1 << 20), new AccessGate());
                     }
                 });
-        channel = b.bind(port).sync().channel();
+        // Behind a reverse proxy on this machine, no other machine needs to reach the port
+        final String address = System.getProperty("forge.web.bind");
+        channel = (address == null ? b.bind(port) : b.bind(address, port)).sync().channel();
     }
 
     public int port() {

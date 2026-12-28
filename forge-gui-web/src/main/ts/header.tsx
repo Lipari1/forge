@@ -20,6 +20,8 @@ export function Wordmark() {
         <span class="word" aria-hidden="true">Forge<span class="bar"><i /><i /><i /><i /><i /></span></span>
         <span class="beta">{t('lblWebBeta')}</span>
       </span>
+      {/* The portal in front of the server marks its browsers with this cookie */}
+      {/(^|; )salon=./.test(document.cookie) && <a class="to-portal" href="/salons">{t('lblWebHeadAllTables')}</a>}
     </div>
   );
 }

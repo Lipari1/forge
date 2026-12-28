@@ -460,6 +460,12 @@ final class WebHub implements WebServer.Endpoint, IHasForgeLog {
         if (s == null) {
             return list;
         }
+        // A server behind a portal is reached through the portal's address, and its own would lead nowhere
+        final String portal = System.getProperty("forge.web.publicUrl");
+        if (portal != null) {
+            list.add(new Address(Localizer.getInstance().getMessage("lblWebSessionsOverInternet"), portal));
+            return list;
+        }
         for (final Map.Entry<String, String> e : FServerManager.getAllLocalAddresses().entrySet()) {
             list.add(new Address(e.getKey(), s.inviteUrl(e.getValue())));
         }

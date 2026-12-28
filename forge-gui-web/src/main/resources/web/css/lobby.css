@@ -16,6 +16,7 @@
 
 .menu-page { min-height: 100%; display: grid; align-content: center; justify-items: center; gap: 24px; padding: 40px 20px; }
 .wordmark-block { display: grid; justify-items: center; }
+.to-portal { font-size: 13px; color: #a9b1c0; }
 .menu-page .wordmark { flex-direction: column; gap: 16px; font-size: 44px; }
 .menu-page .wordmark .anvil { width: 96px; height: 83px; }
 .menu-page .wordmark .beta { font-size: 11px; }
