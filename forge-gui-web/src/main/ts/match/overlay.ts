@@ -1,6 +1,6 @@
 // Draws the arrows over the board. They point from attackers to what they attack, from blockers to what they block, and from spells to their targets
 
-import { attackTargets, combatShown, game, derefAll, players, zone, type Model, offersPicks } from '../model';
+import { attackTargets, combatShown, game, derefAll, players, zone, type Model, offersPicks, picksSeveral } from '../model';
 import { byId, onRelayout, reducedMotion, easeOut } from '../dom';
 import { cardElement, pileTopFor } from './motion';
 import { ui } from '../ui';
@@ -310,7 +310,8 @@ function drawAim(ctx: CanvasRenderingContext2D, model: Model): void {
   if (from && p) {
     // Targets clicked for this card are kept until the prompt lists them itself
     const clicked = lastAim?.key === key ? lastAim.targets : [];
-    lastAim = { key, targets: [...new Set([...p.highlighted, ...clicked])] };
+    // Several targets are confirmed at the end, so the prompt already lists every one, and one taken back must not stay
+    lastAim = { key, targets: picksSeveral(p) ? p.highlighted : [...new Set([...p.highlighted, ...clicked])] };
   } else {
     // The payment prompt no longer names the targets. So the last picked targets are drawn from the awaiting slot, through any prompts before payment
     const slot = lastAim && !p?.priority ? onStack(lastAim.key) : null;
@@ -338,7 +339,8 @@ function drawAim(ctx: CanvasRenderingContext2D, model: Model): void {
     // Drawn at full length at once. The arrow already reached the pointer, so only its head moves onto the target
     ribbon(from, over, KINDS.target, false);
     glow(over, KINDS.target);
-  } else {
+  } else if (!(picksSeveral(p) && p.picked >= p.selectableMax) && !document.elementFromPoint(pointer.x, pointer.y)?.closest('#prompt')) {
+    // Nothing is left to aim at once every target is picked, or over the prompt's buttons
     arrow(ctx, edge(from, pointer, 2), pointer, KINDS.target);
   }
 }

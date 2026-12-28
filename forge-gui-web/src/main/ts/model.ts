@@ -1,6 +1,6 @@
 // The browser's copy of the game. Server messages update it here, and everything on the page is drawn from it
 
-import type { EventFormat, Screen, Format, DeckGenOptions, Edition, DeckMatches, DevState, MatchScore, Address, CataloguePage, EditorState, ImportResult, CardStateView, AutoDecisions, ChoicesRequest, CardView, Controls, DeckDetails, DrawOffer, DeckSummary, Detail, GameEvent, GameView, HostChoice, LobbyTable, Notice, Person, PlayerDetail, Playable, PlayerView, PlayerZone, Printing, Prompt, Ref, Refs, Request, SavedSleeveArt, ShownZone, StackMenu, StateMessage, TrackedObject, ZoneType, ExtraChoices, LimitedOptions, LimitedPools, DraftState, LimitedResult } from './protocol';
+import type { EventFormat, Screen, Format, DeckGenOptions, Edition, DeckMatches, DevState, MatchScore, Address, CataloguePage, EditorState, ImportResult, CardStateView, AutoDecisions, ChoicesRequest, CardView, Controls, DeckDetails, DrawOffer, TakeBack, TakeBackStep, DeckSummary, Detail, GameEvent, GameView, HostChoice, LobbyTable, Notice, Person, PlayerDetail, Playable, PlayerView, PlayerZone, Printing, Prompt, Ref, Refs, Request, SavedSleeveArt, ShownZone, StackMenu, StateMessage, TrackedObject, ZoneType, ExtraChoices, LimitedOptions, LimitedPools, DraftState, LimitedResult } from './protocol';
 import { campaigns } from './campaigns';
 
 /** How many avatars and sleeves the skin's sprite sheets hold. */
@@ -73,6 +73,9 @@ export interface Model {
   /** Messages from the server. Each stays until it is dismissed or times out. */
   notices: { id: number; notice: Notice; view?: () => void; label?: string; leaving?: boolean }[];
   drawOffer: DrawOffer | null;
+  /** Another player's, or this player's, request to go back in the turn, and the points of the turn to go back to. */
+  takeBack: TakeBack | null;
+  takeBackSteps: TakeBackStep[] | null;
   /** The player's auto-yields and trigger answers, from the last request. */
   autoDecisions: AutoDecisions | null;
   /** The dev mode switch settings for the host's seat, once requested. */
@@ -148,6 +151,8 @@ export function createModel(): Model {
     nameSent: false,
     notices: [],
     drawOffer: null,
+    takeBack: null,
+    takeBackSteps: null,
     autoDecisions: null,
     devState: null,
     editor: null,
@@ -336,3 +341,9 @@ export function resolvableStack(model: Model): number | null {
   if (model.spectating || stackPick(model) || !prompt?.priority || !prompt.ok?.enabled || prompt.ok.kind !== 'ok') return null;
   return game(model)?.Stack?.[0]?.ref ?? null;
 }
+
+/** Whether the prompt asks for more than one thing. Each pick is then numbered, and OK confirms them all. */
+export const picksSeveral = (p: Prompt | null): boolean => !!p && !p.priority && !p.paying && !p.opening && p.selectableMax > 1;
+
+/** The number a picked object carries on the board, in the order of picking, or 0. */
+export const pickNumber = (model: Model, key: number): number => (picksSeveral(model.prompt) ? (model.prompt?.highlighted.indexOf(key) ?? -1) + 1 : 0);

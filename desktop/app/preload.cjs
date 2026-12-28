@@ -5,5 +5,6 @@ contextBridge.exposeInMainWorld('host', {
   link: () => ipcRenderer.send('link'),
   allow: () => ipcRenderer.send('allow'),
   tables: () => ipcRenderer.send('tables'),
+  join: text => ipcRenderer.send('join', text),
   onStatus: show => ipcRenderer.on('status', (event, status) => show(status)),
 });

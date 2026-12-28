@@ -1,6 +1,6 @@
 // A long press with a finger opens what a right-click or a hover opens for a mouse
 
-import { make } from './dom';
+import { byId, make } from './dom';
 
 const LONG_PRESS_MS = 500;
 const MOVE_LIMIT_PX = 8;
@@ -33,6 +33,10 @@ export function initPress(): void {
   }, true);
   document.addEventListener('pointerup', lifted, true);
   document.addEventListener('pointercancel', lifted, true);
+  // The browser's own drag, of a picture or of selected text, would cancel the pointer and with it the game's drag
+  document.addEventListener('dragstart', e => {
+    if (e.target instanceof Node && byId('match').contains(e.target)) e.preventDefault();
+  });
   // Android fires its own context menu on a long touch. That would act as a right-click as well as the long press
   document.addEventListener('contextmenu', e => {
     if (e.isTrusted && (touching || performance.now() - touchEnded < AFTER_TOUCH_MS)) {

@@ -17,6 +17,7 @@ import forge.game.player.PlayerView;
 import forge.game.spellability.SpellAbilityView;
 import forge.game.zone.ZoneType;
 import forge.gamemodes.match.DrawOfferMessage;
+import forge.gamemodes.match.TakeBackMessage;
 import forge.gamemodes.match.Selection;
 import forge.gamemodes.match.YieldUpdate;
 import forge.gamemodes.net.server.DeltaSyncManager;
@@ -327,6 +328,16 @@ public class ProtocolGuiGame extends NetworkGuiGame implements IHasForgeLog {
         } else {
             syncAndSend(ProtocolMethod.showPromptMessage, playerView, message, card);
         }
+    }
+
+    @Override
+    public void showTakeBackSteps(final List<TakeBackMessage.Step> steps) {
+        send(ProtocolMethod.showTakeBackSteps, steps);
+    }
+
+    @Override
+    public void updateTakeBack(final TakeBackMessage.Status update) {
+        send(ProtocolMethod.updateTakeBack, update);
     }
 
     @Override

@@ -1,6 +1,6 @@
 # Desktop app
 
-A Windows app that hosts tables from your own computer. It starts the [portal](../portal/README.md), opens a free public address with a [Cloudflare quick tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/), and shows the game in a window. Friends join with a link, in their browser.
+A Windows app that hosts tables from your own computer. It starts the [portal](../portal/README.md), opens a free public address with a [Cloudflare quick tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/), and shows the game in a window. Friends join with a link, in their browser. A friend who has the app too can join from it instead, with **Join a friend**.
 
 - The installer is on the repository's Releases page. `.github/workflows/desktop-app.yml` builds it on each push to `salons`.
 - The public address changes each time the app starts. The app checks it from outside, shows it only once it works, and replaces it if it dies. The host's decks do not: they are in `%APPDATA%\Commander Tables\data`.

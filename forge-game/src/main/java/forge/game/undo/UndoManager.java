@@ -20,7 +20,10 @@ public final class UndoManager {
     /** OFF: nothing is recorded (no cost). SINGLE_STEP: one undo, then act again. FREE: chain back until a barrier. */
     public enum Mode { OFF, SINGLE_STEP, FREE }
     public static final boolean OWN_TURN_ONLY = false;
-    private record Entry(GameMemento memento, int logSize) {}
+    private record Entry(GameMemento memento, int logSize, int turnPoint) {}
+
+    /** What the whole table can agree to go back to. */
+    private final TurnHistory turnHistory = new TurnHistory();
 
     private final Deque<Entry> stack = new ArrayDeque<>();   // newest first
     private long randomMark = MyRandom.callCount();
@@ -157,8 +160,41 @@ public final class UndoManager {
     /** True if {@code p} is the player whose actions are currently recorded (or nobody is recorded yet). */
     public synchronized boolean isOwner(Player p) { return owner == null || owner == p; }
 
+    public TurnHistory turnHistory() { return turnHistory; }
+
+    /** Game thread. Goes back to the point the table agreed on, if there is one. Returns whether the game was restored. */
+    public boolean goBackIfAgreed(final Game game) {
+        final int id = turnHistory.takeRequest();
+        if (id == 0) { return false; }
+        game.fireEvent(new GameEventSnapshotRestored(true));
+        final int logSize = turnHistory.restore(id);
+        if (logSize >= 0) {
+            game.getGameLog().truncateTo(logSize);
+            refreshViews(game);
+        }
+        synchronized (this) {
+            // This history describes a game that no longer is
+            stack.clear();
+            recorder.reset();
+            barrierReason = "The table went back";
+            justRestored = false;
+            requested = false;
+            randomMark = MyRandom.callCount();
+        }
+        game.fireEvent(new GameEventSnapshotRestored(false));
+        return logSize >= 0;
+    }
+
+    /** Hidden information was seen: no undo past it, and the table is told so before it agrees to go back past it. */
+    public void revealed(final String why) {
+        turnHistory.noteRevealed();
+        barrier(why);
+    }
+
     /** Game thread, right before {@code who} (a human, local or remote) is shown a priority prompt. */
     public void checkpoint(Game game, Player who) {
+        if (mode() != Mode.OFF) { turnHistory.checkpoint(game, who); }
+        else { turnHistory.clear(); }
         synchronized (this) {
             requested = false;
             if (resetRecorder) { resetRecorder = false; recorder.reset(); }
@@ -204,7 +240,7 @@ public final class UndoManager {
         try {
             final GameMemento m = recorder.capture(game);   // slow part, no lock held
             lastObjects = m.objectCount();
-            entry = new Entry(m, game.getGameLog().size());
+            entry = new Entry(m, game.getGameLog().size(), turnHistory.newest());
             lowMemorySkips = 0;
         } catch (final OutOfMemoryError ex) {
             dropHistory("Low memory");
@@ -336,6 +372,7 @@ public final class UndoManager {
         }
         game.getGameLog().truncateTo(target.logSize());   // drop log lines written after the checkpoint
         if (!target.memento().problems.isEmpty()) System.err.println("Undo problems: " + target.memento().problems);
+        turnHistory.restore(target.turnPoint());
         refreshViews(game);
         game.fireEvent(new GameEventSnapshotRestored(false));
         randomMark = MyRandom.callCount();

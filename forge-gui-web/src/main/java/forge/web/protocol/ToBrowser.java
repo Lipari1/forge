@@ -90,6 +90,21 @@ public final class ToBrowser {
     public record DrawOffer(@Nullable PlayerView offerer, boolean open, boolean mine, boolean waitingOnMe) {
     }
 
+    /** A point of the turn to go back to: who was to act, and what happened right after it. revealed is true if hidden information was seen since. */
+    public record TakeBackStep(int id, @Nullable PlayerView player, List<String> actions, boolean revealed) {
+    }
+
+    /** The points of this turn the player can ask the table to go back to, newest first. */
+    @Message("takeBackSteps")
+    public record TakeBackSteps(List<TakeBackStep> steps) {
+    }
+
+    /** Someone asked the table to go back: what would be undone, newest first, and who has not answered. The browser clears it when it closes. */
+    @Message("takeBack")
+    public record TakeBack(@Nullable PlayerView asker, boolean open, boolean mine, boolean waitingOnMe, List<String> undone, boolean revealed,
+            int seconds, List<PlayerView> waitingFor) {
+    }
+
     @Message("decks")
     public record Decks(List<DeckSummary> decks, @Nullable String cardPool, @Nullable DeckGenOptions deckGen) {
     }
@@ -445,6 +460,11 @@ public final class ToBrowser {
     public record Mulliganed(PlayerView player) {
     }
 
+    /** A player kept an opening hand of this many cards. */
+    @Event("keptHand")
+    public record KeptHand(PlayerView player, int cards) {
+    }
+
     static final List<Class<? extends Record>> EVENTS = MessageJson.marked(Event.class);
 
     /** Why this player chooses who goes first: the player won the coin toss, or lost the last game. */
@@ -456,7 +476,7 @@ public final class ToBrowser {
     /** endsTurn is true when the cancel button ends the turn, as the end turn shortcut does, and not when it undoes or declines. */
     @Message("prompt")
     public record Prompt(String message, boolean priority, @Nullable CardView card, PromptButton ok, PromptButton cancel,
-            boolean focusOk, boolean paying, boolean endsTurn, List<CardView> selectable, int selectableMin, List<PlayerView> selectablePlayers,
+            boolean focusOk, boolean paying, boolean endsTurn, List<CardView> selectable, int selectableMin, int selectableMax, int picked, List<PlayerView> selectablePlayers,
             List<Integer> selectableStack, List<Integer> highlighted, @Nullable StarterChoice starterChoice, @Nullable Opening opening) {
     }
 

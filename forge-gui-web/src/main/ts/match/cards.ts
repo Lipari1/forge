@@ -1,6 +1,6 @@
 // Builds and updates one card element. Every zone that shows a card uses this, so a card looks the same everywhere
 
-import { combatShown, commanderTax, deref, game, stateOf, type Model } from '../model';
+import { combatShown, commanderTax, deref, game, pickNumber, stateOf, type Model } from '../model';
 import { hoverable, inspectCard } from '../preview';
 import { longPress } from '../press';
 import { abilityUrl, cardImageSrc, hideOnError, noImageOnError, setImage, setSymbolText, smallImage } from '../images';
@@ -66,6 +66,17 @@ export function markPicked(el: HTMLElement, picked: boolean): void {
   else if (!picked) mark?.remove();
 }
 
+/** Shows the order in which something was picked, for a prompt that asks for several. */
+export function numberPick(el: HTMLElement, n: number): void {
+  let mark = el.querySelector<HTMLElement>(':scope > .pick-no');
+  if (!n) {
+    mark?.remove();
+    return;
+  }
+  if (!mark) el.append(mark = make('span', 'pick-no'));
+  mark.textContent = String(n);
+}
+
 /** A new game reuses card keys, so the images kept from the last game are cleared. */
 export function forgetPictures(): void {
   pictures.clear();
@@ -88,6 +99,7 @@ export function updateCard(el: HTMLElement, model: Model, card: CardView): void 
   el.classList.toggle('playable', has(model.playable?.cards, card.$key));
   el.classList.toggle('auto-tap', has(model.playable?.autoTap, card.$key));
   el.classList.toggle('highlighted', has(model.prompt?.highlighted, card.$key));
+  numberPick(el, pickNumber(model, card.$key));
   const attacking = !!card.Attacking && combatShown(model);
   el.classList.toggle('attacking', attacking);
   // On a phone, an attacker gets a tag when a tap on your creature will block it. The game may have picked that attacker for you

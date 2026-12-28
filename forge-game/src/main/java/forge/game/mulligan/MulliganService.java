@@ -8,7 +8,10 @@ import forge.MulliganDefs;
 import forge.StaticData;
 import forge.game.Game;
 import forge.game.GameType;
+import forge.game.event.GameEventMulliganKept;
 import forge.game.player.Player;
+import forge.game.player.PlayerView;
+import forge.game.zone.ZoneType;
 
 public class MulliganService {
     Player firstPlayer;
@@ -91,6 +94,7 @@ public class MulliganService {
 
                 if (keep) {
                     mulligan.keep();
+                    game.fireEvent(new GameEventMulliganKept(PlayerView.get(p), p.getCardsIn(ZoneType.Hand).size()));
                     continue;
                 }
 

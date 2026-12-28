@@ -1,7 +1,8 @@
 // The prompt shows the game's question and its buttons. It is at the bottom of the side column, or in the dock on a phone. Its border glows while the game waits on you, and its rail says whose move it is
 
+import { openTakeBack } from './takeback';
 import { cardImageSrc, hideOnError, setImage, setSymbolText } from '../images';
-import { askingCard, resolvableStack, cardPrompt, deref, game, me, oldestRequest, stackPick, stackTopSource, stateOf, type Model } from '../model';
+import { askingCard, resolvableStack, cardPrompt, deref, game, me, oldestRequest, picksSeveral, players, stackPick, stackTopSource, stateOf, type Model } from '../model';
 import { playerAvatarUrl } from '../avatarsleeves';
 import { hoverable, inspectCard } from '../preview';
 import { longPress } from '../press';
@@ -16,7 +17,7 @@ import { isPortrait } from '../form';
 import { notePick } from './overlay';
 import { declaringBlocks } from './combatdrag';
 import { sourceName, splitQuestion } from './asking';
-import type { CardView, PlayerView, PromptButton, Ref } from '../protocol';
+import type { CardView, PlayerView, Prompt, PromptButton, Ref, StackItemView } from '../protocol';
 import { t } from '../text';
 import { ICONS, iconSvg } from '../icons';
 import { isSilent } from '../volume';
@@ -105,12 +106,14 @@ export function renderPrompt(model: Model, actions: Actions): void {
 
 function drawPrompt(model: Model, actions: Actions): void {
   const root = byId('prompt');
+  if (built) renderPicks(q(root, '.picks'), model, actions);
   if (!built) {
     root.innerHTML = `
       <div class="tools">
         <button class="end-turn">${iconSvg(ICONS.yields)}</button>
         <button class="auto-pass">${iconSvg(ICONS.autoPass)}</button>
         <button class="undo">${iconSvg(ICONS.undo)}</button>
+        <button class="rewind">${iconSvg(ICONS.rewind)}</button>
         <span class="tools-gap" aria-hidden="true"></span>
         <button class="volume"></button>
         <button class="more">${iconSvg(ICONS.ellipsis)}</button>
@@ -121,6 +124,7 @@ function drawPrompt(model: Model, actions: Actions): void {
         <p class="message"></p>
       </div>
       <div class="choose-players" hidden></div>
+      <div class="picks" hidden></div>
       <div class="buttons">
         <button class="ok primary"><span class="label"></span><kbd>Space</kbd></button>
         <button class="resolve-all" hidden disabled><span class="label"></span></button>
@@ -133,6 +137,8 @@ function drawPrompt(model: Model, actions: Actions): void {
     q(tools, '.volume').onclick = () => changeUi(u => { u.volumeOpen = !u.volumeOpen; });
     q(tools, '.auto-pass').onclick = () => actions.toggleAutoPass();
     q(tools, '.undo').onclick = () => actions.undo();
+    q(tools, '.rewind').title = t('lblWebBackTip');
+    q(tools, '.rewind').onclick = openTakeBack;
     q(tools, '.more').onclick = () => changeUi(u => { u.gameMenu = u.gameMenu ? null : 'menu'; });
     root.addEventListener('click', e => showPressed((e.target as Element).closest('button')));
     tools.addEventListener('click', e => { if (!root.contains(tools)) showPressed((e.target as Element).closest('button')); });
@@ -257,9 +263,12 @@ function drawPrompt(model: Model, actions: Actions): void {
   const heading = lines.length > 1 && lines[0].length <= 24 && !/[.!?]$/.test(lines[0]) && !/\(\d+\)$/.test(lines[0]);
   const step = heading ? lines[0] : p.priority ? t('lblPriority') : stepName(game(model)?.Phase);
   // A pick of several cards shows how many are picked, because OK is not enabled until enough are
-  q(root, '.step').textContent = !p.priority && !p.paying && p.selectableMin > 1 ? `${step} · ${t('lblWebPromptPickedOf', p.highlighted.length, p.selectableMin)}` : step;
+  const several = picksSeveral(p);
+  q(root, '.step').textContent = several ? `${step} · ${countPicked(p)}` : step;
   // The host's line breaks are kept, because each line is a separate part: the source, what it does, what to do
-  const body = (heading ? lines.slice(1) : lines).map(line => line.trim()).filter(line => line).join('\n');
+  let body = (heading ? lines.slice(1) : lines).map(line => line.trim()).filter(line => line).join('\n');
+  // What is picked, and how many more can be, is shown apart, with a button to take each one back
+  if (several) body = body.replace(/\nTargeted:[^]*?(?=\nParent Targeted:|\n\(-?\d+ more can be targeted\)|$)/, '').replace(/\n\(-?\d+ more can be targeted\)$/, '');
   setSymbolText(q(root, '.message'), body || (p.priority && p.ok.enabled ? priorityLine(model) : ''));
   renderPromptCard(q<HTMLImageElement>(root, '.prompt-card'), model, p.card);
   // Who goes first is answered on the board, under the coin (firstplayer.ts), and a desktop's opening hand in its panel (opening.ts). The prompt keeps only its message
@@ -269,6 +278,7 @@ function drawPrompt(model: Model, actions: Actions): void {
   const passes = p.priority && p.ok.enabled && p.ok.kind === 'ok';
   setButton(q<HTMLButtonElement>(root, '.ok'), elsewhere ? undefined
     : passes ? { ...p.ok, label: t(stackTopSource(model) ? 'lblWebPromptResolve' : 'lblWebPromptPass') } : p.ok);
+  if (several && p.ok.enabled && p.ok.kind === 'ok') setButton(ok, { ...p.ok, label: t('lblWebPromptConfirm') });
   setButton(q<HTMLButtonElement>(root, '.cancel'), elsewhere ? undefined : p.cancel);
   // When declaring attackers, each button says what it will do. The host's OK label is the same whether nothing attacks or everything does
   const strike = p.ok.enabled && p.cancel.kind === 'alphaStrike';
@@ -299,6 +309,45 @@ function drawPrompt(model: Model, actions: Actions): void {
   const waiting = !!p.ok?.enabled || !!p.cancel?.enabled;
   root.classList.toggle('waiting', waiting);
   root.classList.toggle('priority', waiting && !!p.priority);
+}
+
+/** A maximum above this stands for "any number". */
+const ANY_NUMBER = 60;
+
+function countPicked(p: Prompt): string {
+  if (p.selectableMax > ANY_NUMBER) return p.selectableMin > 1 && p.picked < p.selectableMin ? t('lblWebPromptPickedOf', p.picked, p.selectableMin) : t('lblWebPromptPicked', p.picked);
+  return p.selectableMin === p.selectableMax ? t('lblWebPromptPickedOf', p.picked, p.selectableMax) : t('lblWebPromptPickedUpTo', p.picked, p.selectableMax);
+}
+
+/** Shows what is picked so far, numbered as on the board. A click takes one back, wherever its card is. */
+function renderPicks(box: HTMLElement, model: Model, actions: Actions): void {
+  const p = model.prompt;
+  // What an earlier step of the same spell chose comes first, and can no longer change
+  const picks = p && picksSeveral(p) ? p.highlighted.slice(Math.max(0, p.highlighted.length - p.picked)) : [];
+  const before = p ? p.highlighted.length - picks.length : 0;
+  const key = picks.join(',');
+  if (box.dataset.key === key) return;
+  box.dataset.key = key;
+  box.hidden = !picks.length;
+  box.replaceChildren(...picks.map((ref, i) => {
+    const o = model.objects.get(ref);
+    const player = players(model).find(x => x.$key === ref);
+    const source = o && 'SourceCard' in o ? deref(model, (o as StackItemView).SourceCard) as CardView | undefined : undefined;
+    const name = player?.Name ?? (o ? stateOf(model, source ?? o as CardView).Name : '') ?? '';
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.title = t('lblWebPromptTakeOut', name);
+    const no = document.createElement('b');
+    no.textContent = String(before + i + 1);
+    chip.append(no, name);
+    chip.insertAdjacentHTML('beforeend', iconSvg(ICONS.x));
+    chip.onclick = () => {
+      if (player) actions.selectPlayer(ref);
+      else if (source) actions.selectStackItem(ref);
+      else actions.selectCard(ref, false, 0, 0);
+    };
+    return chip;
+  }));
 }
 
 function countAttacking(model: Model): number {

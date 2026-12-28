@@ -9,6 +9,7 @@ import forge.deck.Deck;
 import forge.game.Game;
 import forge.game.GameState;
 import forge.game.card.Card;
+import forge.game.phase.PhaseHandler;
 import forge.game.phase.PhaseType;
 import forge.game.player.Player;
 import forge.game.zone.ZoneType;
@@ -25,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 
 public class ActiveClientTest {
     @BeforeClass
@@ -91,6 +93,96 @@ public class ActiveClientTest {
             WebHubTest.awaitTrue(() -> shown(browser, "Library"), "no library search reached the browser");
             Assert.assertTrue(browser.reloaded, "no reload happened mid-request");
             Assert.assertEquals(MatchProbe.skippedProperties(gui), 0);
+            TestBrowser.command(gui, TestBrowser.action("concede"));
+        });
+    }
+
+    private static JsonObject takeBack(final String action, final int step) {
+        final JsonObject m = TestBrowser.action("takeBack");
+        m.addProperty("action", action);
+        m.addProperty("step", step);
+        return m;
+    }
+
+    private static void click(final WebGuiGame gui, final int key) {
+        final JsonObject m = TestBrowser.action("selectCard");
+        m.addProperty("key", key);
+        m.addProperty("menu", false);
+        m.addProperty("x", 0);
+        m.addProperty("y", 0);
+        TestBrowser.command(gui, m);
+    }
+
+    private static List<JsonObject> steps(final WebGuiGame gui, final TestBrowser browser) throws InterruptedException {
+        final int from = browser.got.size();
+        TestBrowser.command(gui, takeBack("LIST", 0));
+        final JsonObject list = browser.awaitAfter(from, "takeBackSteps", m -> true);
+        Assert.assertNotNull(list, "no list of actions");
+        return list.getAsJsonArray("steps").asList().stream().map(JsonElement::getAsJsonObject).toList();
+    }
+
+    // A click sent before the host opens the prompt is dropped, so click again while nothing happens
+    private static void clickUntil(final WebGuiGame gui, final TestBrowser browser, final Game game, final int key, final BooleanSupplier done)
+            throws InterruptedException {
+        for (int i = 0; i < 40 && !done.getAsBoolean(); i++) {
+            if (i % 8 == 0) {
+                click(gui, key);
+            }
+            Thread.sleep(250);
+        }
+        Assert.assertTrue(done.getAsBoolean(), "the click did nothing in " + game.getPhaseHandler() + ", stack " + game.getStack()
+                + ", prompt " + browser.last("prompt") + ", request " + browser.last("request"));
+        Thread.sleep(500);
+    }
+
+    // Fails if several actions of a turn cannot be taken back at once, if a card drawn since is not told, or if the game does not go on after it
+    @Test(timeOut = 180000)
+    public void turnGoesBackPastSeveralActions() throws Exception {
+        TestMatch.play(plains(), forests(), gui -> new TestBrowser(gui, false), (local, gui, browser) -> {
+            keepAndHoldPriority(gui, browser);
+            final Game game = local.hostedMatch().getGame();
+            final PhaseHandler phases = game.getPhaseHandler();
+            // A land can be played only in the seat's own main phase, and the computer may have gone first
+            for (int i = 0; i < 400 && !(WebTestSupport.isWebSeat(phases.getPlayerTurn()) && phases.is(PhaseType.MAIN1) && atPriority(browser)); i++) {
+                if (okEnabled(browser)) {
+                    TestBrowser.command(gui, TestBrowser.action("ok"));
+                }
+                Thread.sleep(150);
+            }
+            giveWebSeat(game, "Plains;Memnite;Plains", "Jayemdae Tome;Plains;Plains;Plains;Plains", "Plains;Plains;Plains;Plains");
+            WebTestSupport.remoteGui(local.hostedMatch()).updateGameView();
+            final Player web = game.getPlayers().stream().filter(WebTestSupport::isWebSeat).findFirst().orElseThrow();
+            // The prompt that is open now is from before the cards were placed, so one ability starts the list
+            clickUntil(gui, browser, game, cardKey(game, ZoneType.Hand, true, "Plains", false), () -> web.getCardsIn(ZoneType.Hand).size() == 2);
+            clickUntil(gui, browser, game, cardKey(game, ZoneType.Hand, true, "Memnite", false), () -> !game.getStack().isEmpty() && atPriority(browser));
+            TestBrowser.command(gui, TestBrowser.action("ok"));
+            WebHubTest.awaitTrue(() -> game.getStack().isEmpty() && web.getCardsIn(ZoneType.Battlefield).size() == 7, "Memnite did not resolve");
+            Thread.sleep(500);
+            click(gui, cardKey(game, ZoneType.Battlefield, true, "Jayemdae Tome", false));
+            WebHubTest.awaitTrue(() -> browser.last("prompt").get("paying").getAsBoolean() && okEnabled(browser), "the Tome asked for no mana");
+            TestBrowser.command(gui, TestBrowser.action("ok"));
+            WebHubTest.awaitTrue(() -> !game.getStack().isEmpty() && atPriority(browser) && okEnabled(browser), "the Tome was not activated");
+            Thread.sleep(500);
+            TestBrowser.command(gui, TestBrowser.action("ok"));
+            WebHubTest.awaitTrue(() -> web.getCardsIn(ZoneType.Hand).size() == 2 && game.getStack().isEmpty(), "no card was drawn");
+            Thread.sleep(500);
+
+            final List<JsonObject> steps = steps(gui, browser);
+            Assert.assertTrue(steps.size() >= 2, "too few actions: " + steps);
+            final JsonObject first = steps.stream().filter(s -> s.toString().contains("Memnite")).findFirst().orElseThrow();
+            Assert.assertTrue(first.get("revealed").getAsBoolean(), "the drawn card is not told: " + steps);
+            // The computer always agrees, so with no other person at the table nobody is asked
+            TestBrowser.command(gui, takeBack("REQUEST", first.get("id").getAsInt()));
+            WebHubTest.awaitTrue(() -> web.getCardsIn(ZoneType.Battlefield).size() == 6, "the game did not go back");
+            Thread.sleep(800);
+            Assert.assertEquals(web.getCardsIn(ZoneType.Hand).stream().map(Card::getName).sorted().toList(), List.of("Memnite", "Plains"));
+            Assert.assertEquals(web.getCardsIn(ZoneType.Library).size(), 4);
+            Assert.assertTrue(web.getCardsIn(ZoneType.Battlefield).stream().noneMatch(Card::isTapped), "something stayed tapped");
+            Assert.assertTrue(steps(gui, browser).stream().noneMatch(s -> s.toString().contains("Memnite")), "Memnite is still in the list");
+
+            Assert.assertTrue(atPriority(browser), "no priority after going back");
+            click(gui, cardKey(game, ZoneType.Hand, true, "Memnite", false));
+            WebHubTest.awaitTrue(() -> !game.getStack().isEmpty(), "Memnite cannot be cast again");
             TestBrowser.command(gui, TestBrowser.action("concede"));
         });
     }

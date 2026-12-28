@@ -39,6 +39,8 @@ final class PromptState {
     private boolean endsTurn;
     private List<CardView> selectable = List.of();
     private int selectableMin;
+    private int selectableMax;
+    private int picked;
     private List<PlayerView> selectablePlayers = List.of();
     private List<Integer> selectableStack = List.of();
     private List<Integer> highlighted = List.of();
@@ -89,6 +91,8 @@ final class PromptState {
     synchronized void selection(final Selection selection) {
         selectable = List.copyOf(selection.cards());
         selectableMin = selection.min();
+        selectableMax = selection.max();
+        picked = selection.picked();
         final List<PlayerView> players = new ArrayList<>();
         final List<Integer> stack = new ArrayList<>();
         for (final TrackableObject target : selection.targets()) {
@@ -114,7 +118,7 @@ final class PromptState {
     }
 
     private Prompt current() {
-        return new Prompt(message, priority, card, ok, cancel, focusOk, paying, endsTurn, selectable, selectableMin,
+        return new Prompt(message, priority, card, ok, cancel, focusOk, paying, endsTurn, selectable, selectableMin, selectableMax, picked,
                 selectablePlayers, selectableStack, highlighted, starterChoice, opening);
     }
 

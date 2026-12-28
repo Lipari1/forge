@@ -16,6 +16,7 @@ import { ICONS, MenuIcon, Icon } from '../icons';
 import { useHoverIntent, useTwoPress } from '../hooks';
 import { isPortrait } from '../form';
 import { showResult } from './gameover';
+import { openTakeBack } from './takeback';
 
 /** The player has lost, and the local game goes on without them. As on the out banner, only a local game offers to leave */
 const outOfLocalGame = (model: Model): boolean => !model.spectating && !model.networked && !!me(model)?.HasLost && !model.gameOver;
@@ -96,6 +97,10 @@ export function GameMenu({ model, actions, close, open, dev: atDev }: {
           close();
         }}><MenuIcon d={ICONS.repeat} />{t('lblRepeatActionsTooltip')}</button>
         <div class="card-menu-sep" role="separator" />
+        <button type="button" role="menuitem" class="card-menu-item" disabled={model.spectating || model.gameOver || !!model.takeBack}
+          onClick={() => { close(); openTakeBack(); }}>
+          <MenuIcon d={ICONS.rewind} />{t('lblWebBackMenu')}
+        </button>
         <button type="button" role="menuitem" class="card-menu-item" disabled={!!offer || model.spectating}
           onClick={() => { actions.drawOffer('OFFER'); close(); }}>
           <MenuIcon d={ICONS.draw} />{offer?.mine ? t('lblWebGameMenuDrawOffered') : t('lblOfferDraw')}

@@ -22,7 +22,7 @@ import { arriveAtMatch, dimIntoMatch } from './match/matchentry';
 import { renderPrompt, flash, pressPromptButton } from './match/prompt';
 import { appendLog, clearLog, initLog, logTints } from './match/log';
 import { initSide, renderSide, showLog } from './match/side';
-import { initDetail, nextFace, renderDetail } from './preview';
+import { dropPreview, initDetail, nextFace, renderDetail } from './preview';
 import { initStack, showStack } from './match/stack';
 import { askConcede } from './match/gamemenu';
 import { noteOpeningAnswer } from './match/opening';
@@ -411,6 +411,7 @@ function apply(msg: ServerMessage): void {
         model.matchScore = [];
         model.prompt = null;
         model.drawOffer = null;
+        model.takeBack = null;
         model.zones = [];
         model.playable = null;
         model.cardDetails.clear();
@@ -424,11 +425,18 @@ function apply(msg: ServerMessage): void {
     case 'zones': model.zones = msg.show; break;
     case 'request':
       model.requests.set(msg.id, msg);
+      dropPreview();
       break;
     case 'drawOffer': model.drawOffer = msg.open ? msg : null; break;
+    case 'takeBack':
+      if (msg.open && !model.takeBack) dropPreview();
+      model.takeBack = msg.open ? msg : null;
+      break;
+    case 'takeBackSteps': model.takeBackSteps = msg.steps; break;
     case 'autoDecisions': model.autoDecisions = msg; break;
     case 'gameOver':
       model.gameOver = true;
+      model.takeBack = null;
       model.matchScore = msg.score;
       model.drawOffer = null;
       break;

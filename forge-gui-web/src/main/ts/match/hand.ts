@@ -280,7 +280,10 @@ function placeCog(root: HTMLElement): void {
   mana.style.left = `${left - mana.offsetWidth - 8}px`;
 }
 
-/** A card the player may cast can be dragged up out of the hand. Let go above the hand, it is played as a click would play it. */
+/** How long a card let go over the board waits there for the game to play it, before it goes back to the hand. */
+const PLAY_WAIT_MS = 1500;
+
+/** A card can be dragged up out of the hand while the player has priority. Let go above the hand, it is played as a click would play it, and the game refuses one that cannot be. */
 function dragToPlay(e: PointerEvent, el: HTMLElement, root: HTMLElement, select: CardClick): void {
   // A finger's press is a tap or a long press. A pen's drag can be taken by the browser as a pan, which cancels it
   if (e.button !== 0 || e.pointerType !== 'mouse' || isPortrait() || byId('match').classList.contains('opening')) return;
@@ -290,7 +293,7 @@ function dragToPlay(e: PointerEvent, el: HTMLElement, root: HTMLElement, select:
   const line = root.getBoundingClientRect().top - el.offsetHeight / 2;
   trackDrag(e, DRAG_PX, {
     start: () => {
-      if (!el.classList.contains('playable') && !el.classList.contains('auto-tap')) return false;
+      if (!el.classList.contains('playable') && !el.classList.contains('auto-tap') && !document.getElementById('prompt')?.classList.contains('priority')) return false;
       hoverCard(null);
       el.classList.add('dragged');
       document.body.classList.add('dragging-card');
@@ -306,6 +309,8 @@ function dragToPlay(e: PointerEvent, el: HTMLElement, root: HTMLElement, select:
       document.body.classList.remove('dragging-card');
       if (ev.type !== 'pointercancel' && ev.clientY < line) {
         select(el, false, ev);
+        // A card played is redrawn elsewhere. One the game refused, or that waits for a choice, goes back
+        setTimeout(() => { if (!el.classList.contains('dragged')) el.style.translate = ''; }, PLAY_WAIT_MS);
       } else {
         el.style.translate = '';
       }

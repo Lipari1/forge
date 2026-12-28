@@ -28,6 +28,7 @@ public interface IGameEventVisitor<T> {
     T visit(GameEventManaPool event);
     T visit(GameEventManaBurn event);
     T visit(GameEventMulligan event);
+    T visit(GameEventMulliganKept event);
     T visit(GameEventPlayerControl event);
     T visit(GameEventPlayerDamaged event);
     T visit(GameEventPlayerCounters event);
@@ -90,6 +91,7 @@ public interface IGameEventVisitor<T> {
         public T visit(GameEventManaPool event) { return null; }
         public T visit(GameEventManaBurn event) { return null; }
         public T visit(GameEventMulligan event) { return null; }
+        public T visit(GameEventMulliganKept event) { return null; }
         public T visit(GameEventPlayerControl event) { return null; }
         public T visit(GameEventPlayerCounters event) { return null; }
         public T visit(GameEventPlayerPoisoned event) { return null; }

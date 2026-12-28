@@ -93,7 +93,7 @@ public final class InputSelectTargets extends InputSyncronizedBase {
                 chosen.add(si.getView());
             }
         }
-        return new Selection(new ArrayList<>(CardView.getCollection(choices)), initialMin, initialMax, offered, chosen, List.of());
+        return new Selection(new ArrayList<>(CardView.getCollection(choices)), initialMin, initialMax, offered, chosen, List.of(), targets.size());
     }
 
     @Override
@@ -181,6 +181,10 @@ public final class InputSelectTargets extends InputSyncronizedBase {
     protected boolean onCardSelected(final Card card, final List<Card> otherCardsToSelect, final ITriggerEvent triggerEvent) {
         if (targets.contains(card)) {
             removeTarget(card);
+            return false;
+        }
+
+        if (tellIfFull()) {
             return false;
         }
 
@@ -361,6 +365,10 @@ public final class InputSelectTargets extends InputSyncronizedBase {
             return;
         }
 
+        if (tellIfFull()) {
+            return;
+        }
+
         if (player.hasLost()) {
             showMessage(sa.getHostCard() + " - Cannot target this player - already lost.");
             return;
@@ -432,7 +440,7 @@ public final class InputSelectTargets extends InputSyncronizedBase {
         }
         showSelection();
 
-        if (hasAllTargets()) {
+        if (hasAllTargets() && !confirms()) {
             bOk = true;
             this.done();
         } else {
@@ -462,6 +470,19 @@ public final class InputSelectTargets extends InputSyncronizedBase {
 
     private void done() {
         this.stop();
+    }
+
+    /** Several targets are confirmed with OK, so the last one can still be changed. A division ends by itself, as nothing is left to give. */
+    private boolean confirms() {
+        return initialMax > 1 && divisionValues == null && !mustTargetFiltered;
+    }
+
+    private boolean tellIfFull() {
+        if (!confirms() || !hasAllTargets()) {
+            return false;
+        }
+        showMessage(sa.getHostCard() + " - All targets are chosen. Click one of them to take it back.");
+        return true;
     }
 
     private boolean hasAllTargets() {

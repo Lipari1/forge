@@ -72,6 +72,10 @@ export interface UiState {
   draftHidden: boolean;
   /** The hovered card or player is pinned open as a sheet, after a long press on a phone. */
   inspect: boolean;
+  /** The hovered card's preview stays open where it is until a press elsewhere (preview.ts). */
+  locked: boolean;
+  /** The list of this turn's actions to go back to is open. */
+  takeBack: boolean;
   /** The hand is open as a drawer over the board, on a phone. */
   handOpen: boolean;
   /** For layouts that show one opponent at a time. These hold the shown seat, the turn the player last chose one, and whether the phone's seat list is open. */
@@ -119,6 +123,8 @@ export const ui: UiState = {
   sidePanels: { log: true, chat: true, ...storedSidePanels() },
   draftHidden: false,
   inspect: false,
+  locked: false,
+  takeBack: false,
   handOpen: false,
   openSeat: null,
   zonesFor: null,
@@ -219,6 +225,8 @@ export function resetMatchUi(): void {
   ui.picker = null;
   ui.hover = null;
   ui.inspect = false;
+  ui.locked = false;
+  ui.takeBack = false;
   ui.handOpen = false;
   ui.openSeat = null;
   ui.zonesFor = null;

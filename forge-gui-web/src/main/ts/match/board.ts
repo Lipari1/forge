@@ -3,7 +3,7 @@
 import { reconcile } from './reconcile';
 import { cardTypes } from './thresholds';
 import { cardImageSrc, hideOnError, setImage, symbolUrl } from '../images';
-import { commanderTax, game, me, players, zone, deref, stackPick, stateOf, isLocal, type Model, offersPicks, takesTurn, sharesTurns, isTeammate } from '../model';
+import { commanderTax, game, me, pickNumber, players, zone, deref, stackPick, stateOf, isLocal, type Model, offersPicks, takesTurn, sharesTurns, isTeammate } from '../model';
 import { MANA, MANA_NAMES } from './mana';
 import { fanOut, renderHand, resetHand } from './hand';
 import { renderZones, togglePile, zoneTitle } from './zones';
@@ -15,7 +15,7 @@ import { foldStack, renderStack, resetStack } from './stack';
 import { renderPlanes } from './planes';
 import { isArchenemy, renderOngoing, resetSchemes, revealSchemes } from './schemes';
 import { renderPhaseBar, stopWaiting } from './phasebar';
-import { createCard, forgetPictures, updateCard, type CardClick } from './cards';
+import { createCard, forgetPictures, numberPick, updateCard, type CardClick } from './cards';
 import { playerAvatarUrl, playerSleeveUrl, cssUrl, ROBOT_ICON } from '../avatarsleeves';
 import { animateCardMoves, noteBoard, resetMotion, showCount } from './motion';
 import { boardBehind } from './pauserules';
@@ -454,6 +454,7 @@ function renderSeat(root: HTMLElement, model: Model, player: PlayerView | undefi
   root.classList.toggle('out', !!player.HasLost);
   root.classList.toggle('turn', takesTurn(player, game(model)?.PlayerTurn));
   avatar.classList.toggle('highlighted', (model.prompt?.highlighted ?? []).includes(player.$key));
+  numberPick(avatar, pickNumber(model, player.$key));
   avatar.classList.toggle('selectable', (model.prompt?.selectablePlayers ?? []).some(r => r.ref === player.$key));
   avatar.classList.toggle('active', takesTurn(player, game(model)?.PlayerTurn));
   // The player who went first stays marked until turn 1 is over, for anyone who missed the reveal

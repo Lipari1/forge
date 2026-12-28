@@ -133,6 +133,10 @@ export const SETTINGS: SettingDef[] = [
     type: 'slider', min: 0, max: 1500, step: 100, unit: 'seconds', def: 300,
   },
   {
+    section: t('lblCards'), key: 'previewLock', label: t('lblWebOptionsPreviewLock'), hint: t('lblWebOptionsPreviewLockHint'),
+    type: 'slider', min: 0, max: 10000, step: 1000, unit: 'seconds', def: 5000,
+  },
+  {
     section: t('lblCards'), key: 'handLayout', label: t('lblWebOptionsHandLayout'), type: 'choice', hand: true,
     options: [['fan', t('lblWebOptionsHandFanned')], ['flat', t('lblWebOptionsHandFlat')]], def: 'fan',
   },

@@ -135,6 +135,10 @@ export function keyCommand(press: KeyPress, model: Model, ui: UiState, keys: Key
   if (model.hostChoice) {
     return escape ? 'declineHostChoice' : null;
   }
+  // The list of actions to take back is a dialog. It closes itself on Escape
+  if (ui.takeBack) {
+    return null;
+  }
   // The concede question blocks every other key. Escape closes it without conceding
   if (ui.concedeAsk) {
     return escape ? 'closeConcede' : null;

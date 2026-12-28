@@ -14,9 +14,15 @@ import java.util.List;
  * chosen, and the cards worth acting on. A card listed twice in {@code actionable} is marked more strongly.
  */
 public record Selection(List<CardView> cards, int min, int max, List<TrackableObject> targets,
-                        List<TrackableObject> chosen, List<CardView> actionable) implements Serializable {
+                        List<TrackableObject> chosen, List<CardView> actionable, int picked) implements Serializable {
     @Serial
     private static final long serialVersionUID = 1L;
+
+    /** Everything chosen was picked for this choice. */
+    public Selection(final List<CardView> cards, final int min, final int max, final List<TrackableObject> targets,
+                     final List<TrackableObject> chosen, final List<CardView> actionable) {
+        this(cards, min, max, targets, chosen, actionable, chosen.size());
+    }
 
     public static final Selection NONE = new Selection(List.of(), 0, 0, List.of(), List.of(), List.of());
 
@@ -30,11 +36,11 @@ public record Selection(List<CardView> cards, int min, int max, List<TrackableOb
         }
         final List<TrackableObject> all = new ArrayList<>(chosen);
         all.addAll(more);
-        return new Selection(cards, min, max, targets, all, actionable);
+        return new Selection(cards, min, max, targets, all, actionable, picked);
     }
 
     public Selection withActionable(final List<CardView> actionable) {
-        return new Selection(cards, min, max, targets, chosen, actionable);
+        return new Selection(cards, min, max, targets, chosen, actionable, picked);
     }
 
     public boolean offersStackItems() {

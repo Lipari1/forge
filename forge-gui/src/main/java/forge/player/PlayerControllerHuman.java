@@ -64,6 +64,8 @@ import forge.game.zone.ZoneType;
 import forge.gamemodes.match.DeclineScope;
 import forge.gamemodes.match.DrawOfferCoordinator;
 import forge.gamemodes.match.DrawOfferMessage;
+import forge.gamemodes.match.TakeBackCoordinator;
+import forge.gamemodes.match.TakeBackMessage;
 import forge.gamemodes.match.NextGameDecision;
 import forge.gamemodes.match.Selection;
 import forge.gamemodes.match.YieldController;
@@ -1027,7 +1029,7 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
     }
 
     protected void reveal(final CardCollectionView cards, final ZoneType zone, final PlayerView owner, String message, boolean addSuffix) {
-        getGame().getUndoManager().barrier("Information revealed");
+        getGame().getUndoManager().revealed("Information revealed");
         yieldController.maybeInterruptOnReveal();
         if (StringUtils.isBlank(message)) {
             message = localizer.getMessage("lblLookCardInPlayerZone", "{player's}", zone.getTranslatedName().toLowerCase());
@@ -1100,7 +1102,7 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
 
     @Override
     public ImmutablePair<CardCollection, CardCollection> arrangeForScry(final CardCollection topN) {
-        getGame().getUndoManager().barrier("Scry");
+        getGame().getUndoManager().revealed("Scry");
         final ImmutablePair<CardCollection, CardCollection> remembered = macros().consumeRememberedScry(topN);
         if (remembered != null) {
             return remembered;
@@ -1150,7 +1152,7 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
 
     @Override
     public ImmutablePair<CardCollection, CardCollection> arrangeForSurveil(final CardCollection topN) {
-        getGame().getUndoManager().barrier("Surveil");
+        getGame().getUndoManager().revealed("Surveil");
         CardCollection toGrave = null;
         CardCollection toTop = null;
 
@@ -1830,6 +1832,9 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
 
     @Override
     public List<SpellAbility> chooseSpellAbilityToPlay() {
+        if (goBackIfAgreed()) {
+            return Collections.emptyList();
+        }
         final MagicStack stack = getGame().getStack();
         getPlayer().getView().setAvailableMana(AvailableMana.of(getPlayer()));
 
@@ -1904,6 +1909,9 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
         final InputPassPriority defaultInput = new InputPassPriority(this);
         defaultInput.showAndWait();
         netLog.trace("InputPassPriority returned for player {}, chosenSa={}", player.getName(), defaultInput.getChosenSa());
+        if (goBackIfAgreed()) {
+            return Collections.emptyList();     // mainLoopStep prompts whoever had priority then
+        }
         if (undo.consumeRequest()) {            // restore on the GAME thread, not the EDT
             if (undo.undo(getGame())) {
                 macros().forgetLoop();
@@ -1911,6 +1919,27 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
             return Collections.emptyList();     // mainLoopStep just prompts again
         }
         return defaultInput.getChosenSa();
+    }
+
+    /** Game thread. Goes back to an earlier point of the turn if the table agreed to. Nobody keeps passing on from there. */
+    private boolean goBackIfAgreed() {
+        if (!getGame().getUndoManager().goBackIfAgreed(getGame())) {
+            return false;
+        }
+        for (final Player p : getGame().getPlayers()) {
+            if (p.getController() instanceof PlayerControllerHuman human) {
+                human.yieldController.clearActiveYieldAndDispatch();
+                human.macros().forgetLoop();
+            }
+        }
+        return true;
+    }
+
+    /** Ends this player's priority prompt, if there is one, so the game thread can go back in the turn. */
+    public void wakeToGoBack() {
+        if (inputQueue.getInput() instanceof InputPassPriority input) {
+            input.restartPrompt();
+        }
     }
 
     @Override
@@ -2078,7 +2107,7 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
 
     @Override
     public void notifyOfValue(final SpellAbility sa, final GameObject realtedTarget, final String value) {
-        getGame().getUndoManager().barrier("Information revealed");
+        getGame().getUndoManager().revealed("Information revealed");
         yieldController.maybeInterruptOnReveal();
         final IGuiGame gui = getGui();
         final boolean planarRoll = sa != null && sa.getApi() == ApiType.RollPlanarDice;
@@ -4030,6 +4059,11 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
             getGame().getAction().checkGameOverCondition();
             DrawOfferCoordinator.releaseInputQueues(getGame());
         }
+    }
+
+    @Override
+    public void takeBackAction(final TakeBackMessage.TakeBackAction action, final Integer step) {
+        TakeBackCoordinator.act(getGame(), player, action, step);
     }
 
     @Override

@@ -11,6 +11,7 @@ import forge.game.spellability.SpellAbilityView;
 import forge.game.spellability.StackItemView;
 import forge.game.zone.ZoneType;
 import forge.gamemodes.match.DrawOfferMessage;
+import forge.gamemodes.match.TakeBackMessage;
 import forge.gamemodes.match.NextGameDecision;
 import forge.gamemodes.match.Selection;
 import forge.gamemodes.match.YieldUpdate;
@@ -40,6 +41,8 @@ public enum ProtocolMethod implements IHasForgeLog {
     showCombat          (Mode.SERVER, Void.TYPE),
     showPromptMessage   (Mode.SERVER, Void.TYPE, PlayerView.class, String.class, CardView.class),
     updateDrawOffer     (Mode.SERVER, Void.TYPE, DrawOfferMessage.Status.class),
+    showTakeBackSteps   (Mode.SERVER, Void.TYPE, List.class),
+    updateTakeBack      (Mode.SERVER, Void.TYPE, TakeBackMessage.Status.class),
     updateButtons       (Mode.SERVER, Void.TYPE, PlayerView.class, String.class, String.class, Boolean.TYPE, Boolean.TYPE, Boolean.TYPE),
     flashIncorrectAction(Mode.SERVER, Void.TYPE),
     alertUser           (Mode.SERVER, Void.TYPE),
@@ -93,6 +96,7 @@ public enum ProtocolMethod implements IHasForgeLog {
     getActivateDescription    (Mode.CLIENT, String.class, CardView.class),
     concede                   (Mode.CLIENT, Void.TYPE),
     drawOfferAction           (Mode.CLIENT, Void.TYPE, DrawOfferMessage.Action.class),
+    takeBackAction            (Mode.CLIENT, Void.TYPE, TakeBackMessage.TakeBackAction.class, Integer.class),
     alphaStrike               (Mode.CLIENT, Void.TYPE),
     requestResync             (Mode.CLIENT, Void.TYPE),
     sendYieldUpdate           (Mode.CLIENT, Void.TYPE, YieldUpdate.class),

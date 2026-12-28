@@ -34,6 +34,7 @@ import forge.game.zone.ZoneType;
 import forge.gamemodes.match.DrawOfferMessage;
 import forge.gamemodes.match.NextGameDecision;
 import forge.gamemodes.match.Selection;
+import forge.gamemodes.match.TakeBackMessage;
 import forge.gamemodes.match.YieldController;
 import forge.gamemodes.match.YieldMarker;
 import forge.gamemodes.match.YieldUpdate;
@@ -75,6 +76,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
@@ -107,6 +109,7 @@ public class WebGuiGame extends NetworkGuiGame {
             .on(Plain.cancel, play((g, controller, c) -> controller.selectButtonCancel()))
             .on(Plain.concede, play((g, controller, c) -> controller.concede()))
             .on(DrawOfferCommand.class, play((g, controller, d) -> controller.drawOfferAction(d.action())))
+            .on(TakeBackCommand.class, play((g, controller, b) -> controller.takeBackAction(b.action(), b.step())))
             .on(AutoDecisionCommand.class, play((g, controller, a) -> g.autoDecisions(controller, a)))
             .on(Plain.endTurn, play((g, controller, c) -> {
                 YieldController.endTurn(controller, g.getCurrentPlayer());
@@ -175,6 +178,7 @@ public class WebGuiGame extends NetworkGuiGame {
     // The last of each that the browser was sent. A reloading browser gets them again, because they are sent only when they change
     private volatile Playable playable;
     private volatile ToBrowser.DrawOffer drawOffer;
+    private volatile TakeBack takeBack;
     /** Run once, when this seat's game ends. */
     private volatile Runnable onGameOver;
     /** What the game did since the last state message, in order. Only the dispatch thread fills and empties it. */
@@ -251,6 +255,10 @@ public class WebGuiGame extends NetworkGuiGame {
             final ToBrowser.DrawOffer d = drawOffer;
             if (d != null) {
                 channel.send(d);
+            }
+            final TakeBack back = takeBack;
+            if (back != null) {
+                channel.send(back);
             }
             prompt.sendTo(channel::send);
             zones.sendTo(channel::send);
@@ -1039,6 +1047,45 @@ public class WebGuiGame extends NetworkGuiGame {
         }
         if (Iterables.any(yields.getAutoTriggers(), e -> key.equals(e.getKey()))) {
             controller.setTriggerDecision(key, TriggerDecision.ASK, abilityScope);
+        }
+    }
+
+    @Override
+    public void showTakeBackSteps(final List<TakeBackMessage.Step> steps) {
+        send(new TakeBackSteps(steps.stream().map(s -> new TakeBackStep(s.id(), s.player(), List.of(s.text().split("\n")), s.revealed())).toList()));
+    }
+
+    @Override
+    public void updateTakeBack(final TakeBackMessage.Status update) {
+        if (update == null) {
+            return;
+        }
+        final boolean open = update.result() == null;
+        final List<PlayerView> waitingFor = update.entries().stream().filter(e -> e.vote() == DrawOffer.Vote.PENDING)
+                .map(TakeBackMessage.Entry::player).filter(Objects::nonNull).toList();
+        final boolean mine = update.asker() != null && isLocalPlayer(update.asker());
+        final TakeBack state = new TakeBack(update.asker(), open, mine, open && waitingFor.stream().anyMatch(this::isLocalPlayer),
+                update.undone(), update.revealed(), update.seconds(), waitingFor);
+        takeBack = open ? state : null;
+        send(state);
+        if (open) {
+            return;
+        }
+        final Localizer loc = Localizer.getInstance();
+        final String asker = update.asker() == null ? "" : update.asker().getName();
+        switch (update.result()) {
+            case ACCEPTED -> send(new Notice(loc.getMessage("lblWebBackAgreed"), loc.getMessage("lblWebBackAgreedText", asker), false));
+            case EXPIRED -> send(new Notice(loc.getMessage("lblWebBackRefused"), loc.getMessage("lblWebBackNoAnswer",
+                    String.join(", ", waitingFor.stream().map(PlayerView::getName).toList())), false));
+            case DECLINED -> send(new Notice(loc.getMessage("lblWebBackRefused"), loc.getMessage("lblWebGameDeclined",
+                    String.join(", ", update.entries().stream().filter(e -> e.vote() == DrawOffer.Vote.DECLINED && e.player() != null)
+                            .map(e -> e.player().getName()).toList())), false));
+            case GONE, TOO_SOON -> {
+                if (mine) {
+                    send(new Notice(loc.getMessage("lblWebBackRefused"), loc.getMessage(
+                            update.result() == TakeBackMessage.Result.GONE ? "lblWebBackGone" : "lblWebBackTooSoon"), false));
+                }
+            }
         }
     }
 

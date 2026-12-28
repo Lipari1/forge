@@ -1,9 +1,9 @@
 // The stack holds the spells and abilities waiting to resolve. It is drawn as a pile beside the board, or as a chip under the phase strip on a phone
 
 import { reconcile } from './reconcile';
-import { lastPicture } from './cards';
+import { lastPicture, numberPick } from './cards';
 import { cardImageSrc, noImageOnError, setImage } from '../images';
-import { game, deref, derefAll, me, players, stackPick, stateOf, zone, type Model } from '../model';
+import { game, deref, derefAll, me, pickNumber, players, stackPick, stateOf, zone, type Model } from '../model';
 import { isPortrait } from '../form';
 import { hoverCard, hoverable, inspectCard } from '../preview';
 import { FIZZLE_MS, SETTLE_MS, journeys, noteFizzled } from './motion';
@@ -134,6 +134,7 @@ export function renderStack(model: Model, events: readonly GameEvent[]): void {
       }
       el.classList.toggle('targetable', (pick?.stackKeys ?? []).includes(e.$key) || offered.includes(e.$key));
       el.classList.toggle('highlighted', (model.prompt?.highlighted ?? []).includes(e.$key));
+      numberPick(el, pickNumber(model, e.$key));
     });
   place(root);
   layout(pile, entries.length);

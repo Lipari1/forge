@@ -572,6 +572,7 @@ html[data-motion="reduced"] #sky :is(.flip, .when) { transition: none; }
 /* The chip for who is being waited on is left of the pill. The chip for where you are skipping to is right of it. */
 /* Each chip is a fixed distance from the pill's centre, not its edge. So it stays in place as the pill changes width between phases. A pill wider than that pushes the chip out. */
 #phase-strip .waiting { position: absolute; right: max(calc(50% + 250px), calc(100% + 24px)); top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px 0 8px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); color: var(--muted); font-size: 11.5px; white-space: nowrap; }
+#phase-strip .waiting .who { display: block; flex: none; white-space: nowrap; }
 #phase-strip .waiting b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; min-width: 26px; text-align: right; }
 /* When others are waiting on you, the chip is brass, which marks your move everywhere. Only "you" is in bold. */
 #phase-strip .waiting.you { background: var(--brass); border-color: color-mix(in srgb, var(--accent-2) 45%, #000); color: var(--on-brass); font-weight: 500;
@@ -1079,7 +1080,7 @@ html[data-motion="reduced"] .battlefield .card.flying:not(.tapped) { animation: 
 #zoom .sym { height: 1.05em; width: 1.05em; }
 /* A land that can pay the current cost. Paying is not a choice among options, so the board does not dim for it. */
 /* The ring has a small gap from the card, so it still shows round a white-bordered card */
-.card.selectable { outline: 2px solid var(--selectable); outline-offset: 2px; }
+.card.selectable { outline: 3px solid var(--selectable); outline-offset: 2px; }
 /* A card you could act on now, and a card Auto would tap, get an outline in the highlight colour. It sits on the card's edge, without the gap of the white ring a prompt uses. */
 .card.playable:not(.selectable) { outline: 2px solid var(--playable, #66ccff); outline-offset: 0; }
 .card.auto-tap:not(.selectable) { outline: 3px solid var(--playable, #66ccff); box-shadow: 0 0 6px color-mix(in srgb, var(--playable, #66ccff) 40%, transparent), var(--lift, 0 0 #0000); }
@@ -1091,6 +1092,11 @@ html[data-motion="reduced"] .battlefield .card.flying:not(.tapped) { animation: 
 .card.pile.auto-tap:not(.selectable)::before, .card.pile.auto-tap:not(.selectable)::after, .card.pile.auto-tap:not(.selectable) .pile-edge {
   box-shadow: 0 0 0 3px var(--playable, #66ccff), 0 1px 4px #000a; }
 .card.pile.auto-tap:not(.selectable) .count:not(.opened) { background: var(--playable, #66ccff); border-color: var(--playable, #66ccff); color: #04121c; }
+.pick-no { position: absolute; left: 50%; top: 50%; translate: -50% -50%; z-index: 8; min-width: 34px; height: 34px; box-sizing: border-box; display: grid; place-items: center; padding: 0 6px;
+  border: 2px solid #1d1705; border-radius: 999px; background: var(--pick); color: #1d1705; font: 800 19px/1 system-ui, sans-serif; box-shadow: 0 2px 10px #000c; pointer-events: none; }
+/* A question in a panel marks its picks with a tick */
+:is(.backdrop.on-board, .zone-panel.asking) .pick-no { display: none; }
+#match.picking .card.highlighted { outline-width: 4px; }
 .card.highlighted { outline: 2px solid var(--pick); outline-offset: 0; box-shadow: 0 0 12px 2px color-mix(in srgb, var(--pick) 55%, transparent), var(--lift, 0 0 #0000); }
 /* While a prompt offers a pick, the offered cards keep their ring and everything else dims. The gold ring marks what is already chosen. */
 /* The dim waits until no card is still flying to its place (motion.ts). So the board does not darken round a hand while it is being dealt. */
@@ -1301,7 +1307,8 @@ html:has(#match[hidden]) #coin-toss { display: none; }
 #coin-toss :is(.first-answers, .first-seats) { display: flex; opacity: 0; translate: 0 8px; transition: opacity .4s .32s, translate .4s .32s ease-out; }
 #coin-toss.asking :is(h3, .first-answers, .first-seats) { opacity: 1; translate: 0 0; }
 /* Play and Draw look like the prompt's buttons they replace: one bar of two equal halves */
-#coin-toss .first-answers, #opening .first-answers { gap: 2px; }
+#coin-toss .first-answers { gap: 2px; }
+#opening .first-answers { gap: 8px; }
 :is(#coin-toss, #opening) .first-answers button { display: flex; align-items: center; justify-content: center; gap: 7px; width: 150px; min-height: 44px; padding: 0 12px; border-radius: 8px 4px 4px 8px;
   font-size: 14px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
 :is(#coin-toss, #opening) .first-answers button:not(.primary) { background: var(--surface-2); border-color: var(--line); color: var(--muted); border-radius: 4px 8px 8px 4px; }
@@ -1319,19 +1326,22 @@ html:has(#match[hidden]) #coin-toss { display: none; }
 
 /* The opening hand's panel (opening.ts), drawn as the coin toss's. The hand itself is laid over its middle row (hand.css).
    The title and the answers rows are the same height, so that row is at the middle of the window, where the hand is */
-#opening { position: fixed; inset: 0 calc(var(--side-w) + 16px) 0 0; z-index: 68; display: grid; place-content: center; justify-items: center;
-  grid-template-rows: 76px calc(var(--open-w) * 88 / 63 + 12px) 76px; gap: 26px; background: radial-gradient(closest-side, #070910d9, #07091000); animation: backdrop-in .25s ease-out; }
+#opening { position: fixed; inset: 0; z-index: 68; display: grid; place-content: center; justify-items: center;
+  grid-template-rows: 116px calc(var(--open-w) * 88 / 63) 150px; gap: 24px; background: radial-gradient(120% 90% at 50% 45%, #0b101cd9, #05070cf2); animation: backdrop-in .25s ease-out; }
 #opening.closing { animation: backdrop-out .25s ease-in forwards; }
 /* Following the coin toss's panel, the backdrop is already dark, so it does not fade in a second time */
 #match:has(#coin-toss) #opening { animation: none; }
-#opening h3 { align-self: end; margin: 0 0 14px; font-size: 26px; font-weight: 700; text-align: center; text-shadow: 0 1px 8px #000; }
-#opening h3 small { display: block; margin-top: 4px; font-size: 14px; font-weight: 600; color: var(--muted); text-shadow: none; }
-#opening :is(.first-answers, .others) { display: flex; align-self: start; margin-top: 16px; }
+#opening h3 { align-self: end; margin: 0; font-size: 34px; font-weight: 700; text-align: center; text-shadow: 0 1px 8px #000; }
+#opening h3 small { display: block; margin-top: 8px; font-size: 16px; font-weight: 600; color: var(--muted); text-shadow: none; }
+#opening .foot { display: grid; justify-items: center; align-content: start; gap: 22px; }
+#opening :is(.first-answers, .others) { display: flex; }
+#opening .first-answers button { width: 210px; min-height: 58px; font-size: 18px; }
 #opening button.pressed { animation: pressed .18s ease-out; }
 #opening .others { gap: 12px; }
 #opening .other { display: flex; align-items: baseline; gap: 8px; padding: 7px 14px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line-bright); }
 #opening .other span { color: var(--muted); font-size: 13px; }
-#opening .other span:empty { display: none; }
+#opening .other.kept { border-color: var(--good, #5fc98a); }
+#opening .other.kept span { color: var(--good, #5fc98a); }
 #coin-toss .first-seat.lit .turn { background: var(--brass); color: var(--on-brass); box-shadow: none; }
 /* The who-goes-first message needs no click, so the mulligan prompt under it can be answered at once */
 #first-reveal { position: fixed; inset: 0 calc(var(--side-w) + 16px) 0 0; z-index: 70; pointer-events: none; display: grid; place-content: center; justify-items: center; gap: 22px;
@@ -1558,3 +1568,29 @@ html[data-board-cards="art"]:not([data-form="portrait"]) #match .seat .card.tapp
 /* A creature lunging at what it hit passes over the other seats (strike.ts) */
 .slot.striking { z-index: 9; }
 .seat.striking { position: relative; z-index: 20; }
+
+/* A hovered card's preview locks after a while. The ring fills until then, and the locked preview takes the pointer, so its text can be scrolled */
+#zoom .lock-ring { position: absolute; right: -10px; top: -10px; z-index: 3; width: 26px; height: 26px; border-radius: 50%; background: var(--surface); rotate: -90deg; }
+#zoom .lock-ring[hidden], #zoom.sheet .lock-ring, #zoom:not(.image-only):not(.text-card) .lock-ring { display: none; }
+#zoom .lock-ring circle { fill: none; stroke: var(--line-bright); stroke-width: 3; }
+#zoom .lock-ring .fill { stroke: var(--accent); stroke-dasharray: 1; stroke-dashoffset: 1; }
+#zoom .lock-ring.filling .fill { animation: lock-fill var(--wait, 5s) linear forwards; }
+@keyframes lock-fill { to { stroke-dashoffset: 0; } }
+#zoom.locked { pointer-events: auto; }
+#zoom.locked .lock-ring .fill { animation: none; stroke-dashoffset: 0; }
+#zoom.locked :is(.shot, .detail) { box-shadow: 0 0 0 3px var(--accent), 0 14px 50px #000d; border-radius: 14px; }
+#zoom .lock-note { display: none; }
+#zoom.locked .lock-note { display: block; padding: 4px 12px; border-radius: 999px; background: var(--accent); color: var(--on-brass); font: 700 12px/1.3 system-ui, sans-serif; }
+#match { user-select: none; -webkit-user-select: none; }
+#match :is(#log, #match-chat, input, textarea) { user-select: text; -webkit-user-select: text; }
+#match img { -webkit-user-drag: none; }
+
+/* Going back in the turn (takeback.tsx) */
+.dialog.take-back { width: min(560px, 92vw); }
+.back-steps { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 6px; max-height: 46vh; overflow-y: auto; }
+.back-step { display: grid; gap: 3px; width: 100%; padding: 9px 12px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); color: var(--text); font-size: 14px; font-weight: 500; line-height: 1.35; text-align: left; }
+.back-step.undone { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--surface-2)); }
+.back-step small, .back-warn { color: var(--accent-2); font-size: 13px; }
+.back-time { height: 4px; border-radius: 2px; background: var(--accent); transform-origin: left; animation: back-time var(--time) linear forwards; }
+@keyframes back-time { to { transform: scaleX(0); } }
+.back-waiting { position: fixed; left: 50%; top: 14px; translate: -50% 0; z-index: 72; padding: 9px 18px; border: 1px solid var(--accent); border-radius: 999px; background: var(--surface); font-weight: 600; box-shadow: 0 6px 22px #000a; pointer-events: none; }

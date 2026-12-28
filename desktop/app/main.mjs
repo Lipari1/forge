@@ -8,6 +8,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { openFunnel } from './funnel.mjs';
+import { friendLink } from './join.mjs';
 import { foundHere } from './reach.mjs';
 import { openTunnel } from './tunnel.mjs';
 
@@ -36,6 +37,8 @@ const TAILSCALE = process.platform === 'win32' ? path.join(process.env.ProgramFi
   : process.env.TAILSCALE ?? '/usr/bin/tailscale';
 let window = null;
 let bar = null;
+/** The address of the friend whose table this window shows, or null while it shows this computer's own tables. */
+let friend = null;
 let copied = null;
 let copiedTimer = null;
 let quitting = false;
@@ -133,9 +136,37 @@ async function chooseLink() {
   openLink();
 }
 
+const joinedFile = () => path.join(app.getPath('userData'), 'joined.json');
+/** The link the player last joined by. A friend with a fixed link has the same one each time. */
+function lastJoined() {
+  try { return friendLink(JSON.parse(readFileSync(joinedFile(), 'utf8')).link); } catch { return null; }
+}
+
+const gameView = () => window?.contentView.children[0].webContents;
+
+function showOwnTables() {
+  friend = null;
+  gameView()?.loadURL(`${local()}/salons`).catch(() => {});
+  showStatus();
+}
+
+/** Shows a friend's table in this window. The page there gets nothing from the app but the window. */
+function join(text) {
+  const link = friendLink(text);
+  if (!link) {
+    dialog.showMessageBox(window, { type: 'info', title: app.name, message: 'This is not an invite link',
+      detail: 'Paste the whole link your friend sent you. It ends in .trycloudflare.com or .ts.net, or has /t/ and a few letters after that.' });
+    return;
+  }
+  friend = link;
+  // A failure is told by did-fail-load
+  gameView().loadURL(link).then(() => writeFileSync(joinedFile(), JSON.stringify({ link }))).catch(() => {});
+  showStatus();
+}
+
 function showStatus() {
   if (!bar || bar.webContents.isDestroyed()) return;
-  bar.webContents.send('status', { online: !!address, hidden, trouble, allow: !!allowPage, fixed: wantsFixed(), table: openTables()[0]?.name ?? null, copied, invite: portal.accounts.invite });
+  bar.webContents.send('status', { online: !!address, hidden, trouble, allow: !!allowPage, fixed: wantsFixed(), friend: friend && new URL(friend).hostname, last: lastJoined(), table: openTables()[0]?.name ?? null, copied, invite: portal.accounts.invite });
 }
 
 async function openWindow() {
@@ -166,10 +197,21 @@ async function openWindow() {
   // Pages from elsewhere open in the player's own browser, never in this window
   const outside = url => { if (/^https?:\/\//.test(url)) shell.openExternal(url); };
   game.webContents.setWindowOpenHandler(({ url }) => { outside(url); return { action: 'deny' }; });
+  const home = () => friend ? new URL(friend).origin : local();
   game.webContents.on('will-navigate', (event, url) => {
-    if (new URL(url).origin === local()) return;
+    if (URL.canParse(url) && new URL(url).origin === home()) return;
     event.preventDefault();
     outside(url);
+  });
+  game.webContents.on('will-redirect', (event, url, inPlace, mainFrame) => {
+    if (mainFrame && new URL(url).origin !== home()) event.preventDefault();
+  });
+  game.webContents.on('did-fail-load', (event, code, why, url, mainFrame) => {
+    // -3 is a load that another one replaced
+    if (!mainFrame || code === -3 || !friend || !window) return;
+    dialog.showMessageBox(window, { type: 'warning', title: app.name, message: "Your friend's table cannot be reached",
+      detail: `Check that your friend's app is open, with a green dot, and ask for the link again: it can have changed.\n\n${why}` });
+    showOwnTables();
   });
   // The page may ask to keep a player from leaving a game. The app asks for itself, in one place
   game.webContents.on('will-prevent-unload', event => event.preventDefault());
@@ -206,7 +248,8 @@ ipcMain.on('copy', (event, what) => {
 });
 ipcMain.on('link', () => { if (window) chooseLink(); });
 ipcMain.on('allow', () => { if (allowPage) shell.openExternal(allowPage); });
-ipcMain.on('tables', () => { if (window) window.contentView.children[0].webContents.loadURL(`${local()}/salons`); });
+ipcMain.on('tables', () => { if (window) showOwnTables(); });
+ipcMain.on('join', (event, text) => { if (window) join(text); });
 
 async function check() {
   const post = address => fetch(`${local()}${address}`, {

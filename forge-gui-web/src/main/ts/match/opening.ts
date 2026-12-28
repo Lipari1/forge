@@ -1,7 +1,7 @@
 // The opening hand on a desktop. After who goes first, the hand is laid out large over the board with the mulligan's questions,
 // in the coin toss's panel style. Keeping lowers it into the hand row. A phone keeps its hand drawer (hand.ts)
 
-import { game, me, players, type Model } from '../model';
+import { game, me, oldestRequest, players, type Model } from '../model';
 import { byId, make, replay } from '../dom';
 import { leave } from '../closing';
 import { isPortrait } from '../form';
@@ -15,6 +15,8 @@ import type { GameEvent, Prompt, PromptButton } from '../protocol';
 
 /** Mulligans taken this game, by player key. */
 const mulligans = new Map<number, number>();
+/** The size of the hand each player kept, by player key. */
+const kept = new Map<number, number>();
 /** The panel was open in the last frame. While the other players decide, it stays open with nothing to answer. */
 let open = false;
 /** The hand's cards at the end of the last frame. A card dealt since then is flown by its deal, not slid (motion.ts). */
@@ -37,6 +39,7 @@ export function noteOpeningAnswer(model: Model, ok: boolean): void {
 
 export function resetOpening(): void {
   mulligans.clear();
+  kept.clear();
   tookMulligan = false;
   open = false;
   lastHand = new Set();
@@ -53,15 +56,18 @@ export function renderOpening(model: Model, actions: Actions, events: readonly G
   for (const e of events) {
     if (e.kind === 'gameStarted') {
       mulligans.clear();
+      kept.clear();
       tookMulligan = false;
     }
     if (e.kind === 'mulliganed') mulligans.set(e.player.ref, (mulligans.get(e.player.ref) ?? 0) + 1);
+    if (e.kind === 'keptHand') kept.set(e.player.ref, e.cards);
   }
   const p = model.prompt;
   const before = !game(model)?.Turn && !model.gameOver && !model.spectating && !!me(model) && !isPortrait() && !starterShowing();
   // Between its own answers the panel stays open with nothing to answer. Any other question before the first turn is the prompt's
   if (p?.opening && p !== answered?.prompt) answered = null;
-  const show = before && (answered ? answered.more : !!p?.opening);
+  // A dialog the game waits on, such as the cards the AI cannot play, comes first. Under this panel it could not be answered
+  const show = before && !oldestRequest(model) && (answered ? answered.more : !!p?.opening);
   if (show !== open) {
     const move = () => {
       byId('match').classList.toggle('opening', show);
@@ -88,7 +94,7 @@ export function renderOpening(model: Model, actions: Actions, events: readonly G
   drawPanel(panel, model, p?.opening ? p : null, actions);
 }
 
-/** The question, the room the hand is laid over, then the answers. While waiting, each other player's mulligans replace the answers. */
+/** The question, the room the hand is laid over, then the answers and what every other player has done. */
 function drawPanel(panel: HTMLElement, model: Model, p: Prompt | null, actions: Actions): void {
   const lines = (p?.message ?? '').trim().split(/\n\s*\n/).map(s => s.trim()).filter(Boolean);
   const mine = mulligans.get(me(model)?.$key ?? -1) ?? 0;
@@ -98,29 +104,33 @@ function drawPanel(panel: HTMLElement, model: Model, p: Prompt | null, actions: 
     title.textContent = t('lblWaitingForOpponent');
   } else if (p.opening === 'keep') {
     // The engine's message says who goes first, then asks the question
-    title.textContent = lines.at(-1) ?? '';
-    small.textContent = [...lines.slice(0, -1), mine ? `${t('lblMulligan')} ${mine}` : ''].filter(Boolean).join(' · ');
+    title.textContent = t('lblWebOpeningTitle');
+    small.textContent = [...lines.slice(0, -1), lines.at(-1), mine ? `${t('lblMulligan')} ${mine}` : ''].filter(Boolean).join(' · ');
   } else {
     title.textContent = lines[0] ?? '';
   }
   if (small.textContent) title.append(small);
   const room = make('div', 'room');
-  let foot: HTMLElement;
+  const foot = make('div', 'foot');
   if (p) {
-    foot = make('div', 'first-answers');
-    foot.append(answer(p.ok, 'primary ok', keyName(boundKeys().ok), () => actions.ok()), answer(p.cancel, 'cancel', 'Esc', () => actions.cancel()));
-  } else {
-    foot = make('div', 'others');
+    const answers = make('div', 'first-answers');
+    answers.append(answer(p.ok, 'primary ok', keyName(boundKeys().ok), () => actions.ok()), answer(p.cancel, 'cancel', 'Esc', () => actions.cancel()));
+    foot.append(answers);
+  }
+  {
+    const others = make('div', 'others');
     for (const other of players(model).filter(o => o.$key !== me(model)?.$key)) {
-      const chip = make('div', 'other');
+      const hand = kept.get(other.$key);
+      const chip = make('div', hand === undefined ? 'other' : 'other kept');
       const name = make('b', '');
       name.textContent = other.Name ?? '';
       const count = make('span', '');
       const n = mulligans.get(other.$key) ?? 0;
-      count.textContent = n ? `${t('lblMulligan')} ${n}` : '';
+      count.textContent = [n ? `${t('lblMulligan')} ${n}` : '', hand === undefined ? t('lblWebOpeningDeciding') : t('lblWebOpeningKept', hand)].filter(Boolean).join(' · ');
       chip.append(name, count);
-      foot.append(chip);
+      others.append(chip);
     }
+    foot.append(others);
   }
   panel.replaceChildren(title, room, foot);
 }

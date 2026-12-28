@@ -7,6 +7,7 @@ import forge.game.player.PlayerView;
 import forge.game.spellability.SpellAbilityView;
 import forge.game.spellability.StackItemView;
 import forge.gamemodes.match.DrawOfferMessage;
+import forge.gamemodes.match.TakeBackMessage;
 import forge.gamemodes.match.NextGameDecision;
 import forge.gamemodes.match.YieldController;
 import forge.gamemodes.match.YieldUpdate;
@@ -23,6 +24,9 @@ public interface IGameController {
     void concede();
 
     void drawOfferAction(DrawOfferMessage.Action action);
+
+    /** Asks for the points of the turn to go back to, asks the table to go back to one, or answers. step matters only for a request. */
+    void takeBackAction(TakeBackMessage.TakeBackAction action, Integer step);
 
     void alphaStrike();
 

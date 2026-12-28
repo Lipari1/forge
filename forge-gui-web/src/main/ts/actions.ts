@@ -28,6 +28,8 @@ export interface PageActions {
   macroRepeat(): void;
   concede(): void;
   drawOffer(action: 'OFFER' | 'ACCEPT' | 'DECLINE'): void;
+  /** Lists the points of this turn to go back to, asks the table to go back to one, or answers another player. */
+  takeBack(action: 'LIST' | 'REQUEST' | 'ACCEPT' | 'DECLINE', step?: number): void;
   autoDecisions(action: AutoDecisionAction, key?: string, on?: boolean): void;
   /** One of Forge's developer cheats, for the host's own seat. text is a game state to set up. */
   dev(action: DevAction, text?: string): void;
@@ -175,6 +177,7 @@ export function createActions(send: Send): PageActions {
     macroRepeat: () => send({ t: 'macroRepeat' }),
     concede: () => send({ t: 'concede' }),
     drawOffer: action => send({ t: 'drawOffer', action }),
+    takeBack: (action, step = 0) => send({ t: 'takeBack', action, step }),
     autoDecisions: (action, key, on = false) => send({ t: 'autoDecisions', action, key, on }),
     dev: (action, text) => send({ t: 'dev', action, text }),
     nextGame: () => send({ t: 'nextGame', decision: 'CONTINUE' }),

@@ -6,6 +6,7 @@ import forge.deck.DeckSection;
 import forge.game.GameType;
 import forge.game.phase.PhaseType;
 import forge.gamemodes.match.DrawOfferMessage;
+import forge.gamemodes.match.TakeBackMessage;
 import forge.gamemodes.match.NextGameDecision;
 import forge.gamemodes.limited.LimitedPoolType;
 import forge.gamemodes.net.EventFormat;
@@ -336,6 +337,11 @@ public final class FromBrowser {
     /** Offers a draw, or answers another player's offer. */
     @Command("drawOffer")
     public record DrawOfferCommand(DrawOfferMessage.Action action) {
+    }
+
+    /** Lists what the table can go back to in this turn, asks it to go back to a step, or answers another player who asked. */
+    @Command("takeBack")
+    public record TakeBackCommand(TakeBackMessage.TakeBackAction action, int step) {
     }
 
     public enum AutoDecisionAction { list, remove, clear, clearOrders, disableYields, disableTriggers }

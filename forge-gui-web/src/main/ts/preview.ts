@@ -29,6 +29,7 @@ let actions: Actions | null = null;
 
 export function initDetail(actionsFor: Actions): void {
   actions = actionsFor;
+  watchLock();
   document.addEventListener('pointerover', e => {
     // A card removed from the page under the pointer never fires pointerout, so its preview would stay open
     if (hoverGone()) hoverCard(null);
@@ -63,7 +64,8 @@ const previewSrc = (el: HTMLElement): string => el.dataset.zoom ?? (el.dataset.i
 
 const hoverGone = () => {
   const hover = ui.hover;
-  if (!hover || !('card' in hover) || !hover.at) return false;
+  // A locked preview is still being read, even if its card has left the page
+  if (ui.locked || !hover || !('card' in hover) || !hover.at) return false;
   // A hidden page keeps its items in the DOM with no layout boxes. The lobby does this when its match starts
   return !hover.at.isConnected || (!ui.inspect && hover.at.getClientRects().length === 0);
 };
@@ -88,7 +90,8 @@ function afterRest(show: () => void): void {
 
 // el has data-key and data-zoom, which is empty when the viewer may not see the card. data-from marks a hand card that is in another zone
 export function hoverCard(el: HTMLElement | null): void {
-  if (ui.inspect) return;
+  if (ui.inspect || ui.locked) return;
+  clearTimeout(locking);
   // An item with no picture previews when it carries its own text
   if (!el || (!previewSrc(el) && !itemFace(el))) {
     clearTimeout(opening);
@@ -101,6 +104,66 @@ export function hoverCard(el: HTMLElement | null): void {
   });
 }
 
+let locking: ReturnType<typeof setTimeout> | undefined;
+
+/** Keeps the hovered card's preview open where it is. A press elsewhere, or Escape, closes it. */
+function lockPreview(): void {
+  clearTimeout(locking);
+  const hover = ui.hover;
+  if (ui.inspect || ui.locked || isPortrait() || !hover || !('card' in hover) || byId('zoom').hidden) return;
+  changeUi(u => { u.locked = true; });
+}
+
+/** Closes any hover preview, for a question that opens under a resting pointer. */
+export function dropPreview(): void {
+  clearTimeout(opening);
+  clearTimeout(locking);
+  if (ui.hover && !ui.inspect) unlockPreview();
+}
+
+function unlockPreview(): void {
+  changeUi(u => { u.locked = false; u.hover = null; u.faceIndex = 0; });
+}
+
+/** The preview locks once the pointer has rested on the card for the chosen time. A ring on the preview fills meanwhile. */
+function startLocking(): void {
+  clearTimeout(locking);
+  const wait = isPortrait() ? 0 : Number(setting('previewLock'));
+  const ring = q(byId('zoom'), '.lock-ring');
+  // An SVG element has no hidden property
+  ring.toggleAttribute('hidden', !wait);
+  if (!wait) return;
+  ring.style.setProperty('--wait', `${wait}ms`);
+  replay(ring, 'filling');
+  locking = setTimeout(lockPreview, wait);
+}
+
+function watchLock(): void {
+  document.addEventListener('pointerdown', e => {
+    if (e.button === 1 && !ui.locked && ui.hover && 'card' in ui.hover) {
+      lockPreview();
+      return;
+    }
+    const target = e.target instanceof Element ? e.target : null;
+    if (!ui.locked || target?.closest('#zoom')) return;
+    unlockPreview();
+    // The press only closes the preview, so it cannot play or target a card by accident. The prompt's buttons still work
+    if (target?.closest('#prompt')) return;
+    e.stopPropagation();
+    const swallow = (c: Event) => { c.stopPropagation(); c.preventDefault(); };
+    document.addEventListener('click', swallow, { capture: true, once: true });
+    document.addEventListener('pointerup', () => setTimeout(() => document.removeEventListener('click', swallow, true)), { capture: true, once: true });
+  }, true);
+  // A middle press on a page that scrolls would start the browser's own scrolling
+  document.addEventListener('mousedown', e => { if (e.button === 1 && ui.locked) e.preventDefault(); });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || !ui.locked) return;
+    e.stopImmediatePropagation();
+    e.preventDefault();
+    unlockPreview();
+  }, true);
+}
+
 function showCard(el: HTMLElement): void {
   const key = Number(el.dataset.key);
   const card = Number.isInteger(key) ? key : null;
@@ -108,6 +171,8 @@ function showCard(el: HTMLElement): void {
   const from = el.dataset.from;
   changeUi(u => { u.hover = { card, src, from, at: el }; u.faceIndex = 0; });
   if (card !== null) actions?.inspectCard(card);
+  ensureZoom(byId('zoom'));
+  startLocking();
   // A card that grows while it rises would make a preview beside it jump, so the preview stays hidden until the card settles.
   // A preview over a hand card grows out of the card wherever it is
   const zoom = byId('zoom');
@@ -128,7 +193,8 @@ export function inspectCard(el: HTMLElement): void {
   if (!previewSrc(el) && !el.dataset.key) return;
   clearTimeout(opening);
   showCard(el);
-  changeUi(u => { u.inspect = true; });
+  clearTimeout(locking);
+  changeUi(u => { u.inspect = true; u.locked = false; });
 }
 
 export function inspectPlayer(key: number): void {
@@ -161,8 +227,9 @@ export function followPointer(e: MouseEvent): void {
 
 // Hovering an avatar shows desktop's player details (life, counters, hand size, commander damage and tax)
 export function hoverPlayer(key: number | null): void {
-  if (ui.inspect) return;
+  if (ui.inspect || ui.locked) return;
   clearTimeout(opening);
+  clearTimeout(locking);
   if (key === null) {
     changeUi(u => { u.hover = null; u.faceIndex = 0; });
     return;
@@ -185,18 +252,21 @@ export function renderDetail(model: Model): void {
   if (ui.inspect && p && p !== pinnedOver.seen && !p.paying && ((p.selectableMin > 0 && p.selectable.length > 0) || p.selectablePlayers.length > 0)) {
     ui.hover = null;
   }
-  if (!ui.hover) ui.inspect = false;
+  if (!ui.hover) ui.inspect = ui.locked = false;
   pinnedOver.note(ui.inspect, p);
   drawDetail(model);
   const hover = ui.hover;
   const zoom = byId('zoom');
   const pinned = ui.inspect && !!hover;
   zoom.classList.toggle('sheet', pinned);
+  zoom.classList.toggle('locked', ui.locked && !pinned);
   sheet('detail', pinned, closeInspect);
   if (pinned) {
     zoom.classList.remove('placed', 'settling');
     zoom.style.left = zoom.style.top = '';
     drawSheetActions(zoom, model);
+  } else if (ui.locked) {
+    // It stays where the player was reading it
   } else if (hover && 'card' in hover && hover.at) {
     placeZoom(zoom, hover.at);
   } else if (hover && 'player' in hover) {
@@ -687,7 +757,8 @@ function drawPt(el: HTMLElement, model: Model, key: number | null, face: CardFac
 
 function ensureZoom(zoom: HTMLElement): void {
   if (zoom.firstChild) return;
-  zoom.innerHTML = '<span class="shot"><img alt=""><span class="stickers" aria-hidden="true"></span><span class="now-pt" hidden></span><canvas class="foil" hidden></canvas><span class="from-tab"></span></span><div class="detail"><header><b class="name"></b><span class="cid"></span><span class="cost"></span></header><div class="cmdr-taken" hidden></div><div class="type"><span class="type-line"></span><span class="kind-chip"></span><span class="set"></span></div><div class="from"></div>' + RIFT + '<div class="text"></div><div class="foot"></div><div class="pt"></div></div><div class="conds"></div><div class="hint"></div>';
+  zoom.innerHTML = '<span class="shot"><img alt=""><span class="stickers" aria-hidden="true"></span><span class="now-pt" hidden></span><canvas class="foil" hidden></canvas><span class="from-tab"></span></span><div class="detail"><header><b class="name"></b><span class="cid"></span><span class="cost"></span></header><div class="cmdr-taken" hidden></div><div class="type"><span class="type-line"></span><span class="kind-chip"></span><span class="set"></span></div><div class="from"></div>' + RIFT + '<div class="text"></div><div class="foot"></div><div class="pt"></div></div><div class="conds"></div><div class="hint"></div><svg class="lock-ring" viewBox="0 0 24 24" aria-hidden="true" hidden><circle cx="12" cy="12" r="9"/><circle class="fill" cx="12" cy="12" r="9" pathLength="1"/></svg><div class="lock-note"></div>';
+  q(zoom, '.lock-note').textContent = t('lblWebPreviewLocked');
   const img = q<HTMLImageElement>(zoom, 'img');
   img.addEventListener('error', () => {
     brokenSrc = img.dataset.card ?? '';
@@ -707,7 +778,7 @@ function ensureZoom(zoom: HTMLElement): void {
   // The preview is placed before its image loads and grows when it does. Placing it again keeps it on screen
   img.addEventListener('load', () => {
     const hover = ui.hover;
-    if (!ui.inspect && hover && 'card' in hover && hover.at) placeZoom(zoom, hover.at);
+    if (!ui.inspect && !ui.locked && hover && 'card' in hover && hover.at) placeZoom(zoom, hover.at);
   });
 }
 

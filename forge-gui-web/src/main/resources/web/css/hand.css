@@ -64,8 +64,8 @@
 #mana-max .mana-kind.none { opacity: .4; }
 :is(#match.opening, body.dragging-card) #mana-max { visibility: hidden; }
 /* The opening hand is laid out large and flat over the middle of the board, in the opening panel's middle row (opening.ts, board.css) */
-#match { --open-w: min(120px, calc((100vw - var(--side-w) - 160px) / 8)); }
-#match.opening #hand { position: fixed; z-index: 69; left: 0; right: calc(var(--side-w) + 16px); top: 50%; translate: 0 -50%; height: auto; margin: 0; padding: 0; gap: 12px;
+#match { --open-w: min(230px, calc((100vw - 200px) / 8.2), calc((100vh - 380px) * 63 / 88)); }
+#match.opening #hand { position: fixed; z-index: 69; left: 0; right: 0; top: calc(50% - 17px); translate: 0 -50%; height: auto; margin: 0; padding: 0; gap: 12px;
   align-items: center; --hand-w: var(--open-w); --hand-h: calc(var(--open-w) * 88 / 63); }
 #match.opening #hand::before { display: none; }
 #match.opening #hand .card { transform: none; }
@@ -73,7 +73,7 @@
 /* A card chosen for the bottom of the library is dimmed */
 #match.opening #hand .card.highlighted { filter: brightness(.45) saturate(.6); outline: 2px solid var(--accent-2); outline-offset: 0; }
 /* Once the preview opens over the hovered card, the card is hidden under it. Opacity keeps the card's hover, which visibility would lose */
-body:has(#zoom.over-hand.placed:not([hidden], .settling)) #hand .card:hover { opacity: 0; }
+body:has(#zoom.over-hand.placed:not([hidden], .settling, .locked)) #hand .card:hover { opacity: 0; }
 
 /* A card playable from outside the hand gets light round it, not a fill. A fill would tint a face-down card or a card without art.
    The light is grey while the card cannot be cast, and the castable colour once it can. The zone is named in the card's preview */

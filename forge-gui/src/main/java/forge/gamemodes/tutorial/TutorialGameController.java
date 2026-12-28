@@ -7,6 +7,7 @@ import forge.game.player.PlayerView;
 import forge.game.spellability.SpellAbilityView;
 import forge.game.spellability.StackItemView;
 import forge.gamemodes.match.DrawOfferMessage;
+import forge.gamemodes.match.TakeBackMessage;
 import forge.gamemodes.match.NextGameDecision;
 import forge.gamemodes.match.YieldController;
 import forge.gamemodes.match.YieldUpdate;
@@ -149,6 +150,11 @@ final class TutorialGameController implements IGameController {
     @Override
     public void concede() {
         real.concede();
+    }
+
+    @Override
+    public void takeBackAction(final TakeBackMessage.TakeBackAction action, final Integer step) {
+        real.takeBackAction(action, step);
     }
 
     @Override

@@ -12,6 +12,10 @@
   #copy { min-width: 148px; color: #1d1705; background: #f2c14e; border-color: #f2c14e; }
   #code { min-width: 196px; }
   #copy:disabled { opacity: .45; cursor: default; }
+  #join-form { flex: 1; display: flex; align-items: center; gap: 12px; }
+  #join-link { flex: 1; min-width: 0; height: 30px; padding: 0 10px; box-sizing: border-box; font: inherit; color: #e8ebf1; background: #0d1119; border: 1px solid #47536b; border-radius: 7px; }
+  #join-form button[type=submit] { color: #1d1705; background: #f2c14e; border-color: #f2c14e; }
+  .joining > :not(#join-form), body:not(.joining) > #join-form { display: none; }
   :focus-visible { outline: 2px solid #f2c14e; outline-offset: 2px; }
   #dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: #d9a441; }
   .online #dot { background: #5fc98a; }
@@ -20,6 +24,13 @@
 </head>
 <body>
   <button id="tables">All tables</button>
+  <button id="join">Join a friend</button>
+  <form id="join-form">
+    <label for="join-link">Your friend's link</label>
+    <input id="join-link" autocomplete="off" spellcheck="false" placeholder="Paste the invite link here">
+    <button type="submit">Join</button>
+    <button type="button" id="join-cancel">Cancel</button>
+  </form>
   <span id="dot"></span>
   <span id="state" role="status">Getting your public link…</span>
   <button id="allow" hidden>Open Tailscale's page</button>
@@ -36,16 +47,25 @@
   el('allow').onclick = () => host.allow();
   el('report').onclick = () => host.copy('report');
   el('tables').onclick = () => host.tables();
-  host.onStatus(({ online, hidden, trouble, allow, fixed, table, copied, invite }) => {
+  let last = null;
+  const joining = on => document.body.classList.toggle('joining', on);
+  el('join').onclick = () => { joining(true); el('join-link').value = last ?? ''; el('join-link').focus(); el('join-link').select(); };
+  el('join-cancel').onclick = () => joining(false);
+  el('join-form').onsubmit = e => { e.preventDefault(); joining(false); host.join(el('join-link').value); };
+  el('join-form').onkeydown = e => { if (e.key === 'Escape') joining(false); };
+  host.onStatus(({ online, hidden, trouble, allow, fixed, friend, last: joined, table, copied, invite }) => {
+    last = joined;
+    write('tables', friend ? 'Back to my tables' : 'All tables');
+    for (const id of ['code', 'copy', 'link']) el(id).hidden = !!friend;
     document.body.classList.toggle('online', online);
     el('copy').disabled = !online;
     write('copy', copied === 'link' ? 'Link copied' : 'Copy invite link');
-    el('allow').hidden = !allow;
+    el('allow').hidden = !allow || !!friend;
     write('link', fixed ? 'Link settings' : 'Get a fixed link');
-    el('report').hidden = online || !trouble;
+    el('report').hidden = online || !trouble || !!friend;
     write('report', copied === 'report' ? 'Report copied' : 'Copy report');
     write('code', copied === 'code' ? 'Code copied' : `Code: ${invite}`);
-    write('state', !online ? trouble ?? 'Getting your public link…'
+    write('state', friend ? `You are at a friend’s: ${friend}` : !online ? trouble ?? 'Getting your public link…'
       : hidden ? 'This network cannot find your link. Your friends may still open it. If not, they can turn on secure DNS in their browser.'
       : table ? `“${table}” is online. Send the link to your friends.` : 'Online. Open a table, then send the link to your friends.');
   });
