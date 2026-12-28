@@ -1,7 +1,7 @@
 /* The hand is placed low, so the bottom of each card is below the screen edge. A hovered card rises fully into view. */
 /* The room above the hand holds the cards' costs, which are drawn above their top edge, so they stay clear of the battlefield */
 #match { --hand-room: calc(var(--hand-w) * .12); }
-#hand { display: flex; justify-content: center; align-items: flex-start; align-self: end; height: calc(var(--hand-h) * .8); margin-top: var(--hand-room); padding-left: var(--line-w, 0px); }
+#hand { display: flex; justify-content: center; align-items: flex-start; align-self: end; height: calc(var(--hand-h) * .8); margin-top: var(--hand-room); padding-left: calc(var(--line-w, 0px) + var(--mana-w) + 56px); }
 /* When the log panel is folded, the hand uses the full width. It leaves space on the right for the prompt console. */
 #match.side-folded #hand { padding-right: calc(var(--prompt-w) + 16px); }
 #hand .card { width: var(--hand-w); height: var(--hand-h); }
@@ -49,6 +49,20 @@
 /* Without a mouse there is no hover to show it */
 @media (hover: none) { #hand-cog { visibility: visible; opacity: 1; } }
 :is(#match.opening, body.dragging-card) #hand-cog { display: none; }
+/* The most mana you can make, left of the cog. The hand keeps its width clear (--mana-w) */
+#match { --mana-w: 138px; }
+#mana-max { position: fixed; z-index: 30; bottom: 8px; left: var(--line-w, 0px); width: var(--mana-w); box-sizing: border-box; padding: 4px 8px 6px; border: 1px solid var(--line); border-radius: 10px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent); box-shadow: 0 2px 10px #0008; font-variant-numeric: tabular-nums; }
+#mana-max .total { display: flex; align-items: baseline; white-space: nowrap; }
+#mana-max .total span { flex: 1; font-size: 11px; font-weight: 600; color: var(--muted); }
+#mana-max .total b { font-size: 20px; line-height: 1.1; }
+#mana-max .total i { font-size: 12px; font-style: normal; color: var(--muted); }
+#mana-max .mana-kinds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px 6px; margin-top: 3px; }
+#mana-max .mana-kinds:empty { display: none; }
+#mana-max .mana-kind { display: flex; align-items: center; gap: 4px; font-size: 14px; }
+#mana-max .mana-kind .sym { width: 16px; height: 16px; margin: 0; }
+#mana-max .mana-kind.none { opacity: .4; }
+:is(#match.opening, body.dragging-card) #mana-max { visibility: hidden; }
 /* The opening hand is laid out large and flat over the middle of the board, in the opening panel's middle row (opening.ts, board.css) */
 #match { --open-w: min(120px, calc((100vw - var(--side-w) - 160px) / 8)); }
 #match.opening #hand { position: fixed; z-index: 69; left: 0; right: calc(var(--side-w) + 16px); top: 50%; translate: 0 -50%; height: auto; margin: 0; padding: 0; gap: 12px;

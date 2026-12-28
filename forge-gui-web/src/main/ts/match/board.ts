@@ -4,6 +4,7 @@ import { reconcile } from './reconcile';
 import { cardTypes } from './thresholds';
 import { cardImageSrc, hideOnError, setImage, symbolUrl } from '../images';
 import { commanderTax, game, me, players, zone, deref, stackPick, stateOf, isLocal, type Model, offersPicks, takesTurn, sharesTurns, isTeammate } from '../model';
+import { MANA, MANA_NAMES } from './mana';
 import { fanOut, renderHand, resetHand } from './hand';
 import { renderZones, togglePile, zoneTitle } from './zones';
 import { renderBattlefield } from './battlefield';
@@ -37,10 +38,8 @@ import { sheet, swipeDown } from '../sheet';
 import { changeUi, ui } from '../ui';
 import { t, tCap, type TextKey } from '../text';
 import { ICONS, iconSvg } from '../icons';
-import { COLOUR_BITS, COMMANDER_LETHAL, COMMANDER_WARNING } from './gamerules';
+import { COMMANDER_LETHAL, COMMANDER_WARNING } from './gamerules';
 
-// The Mana property counts the pool by Forge's mana bit (ManaAtom). The five colours use MagicColor's bits, and colourless has its own bit
-const MANA: [number, string][] = [...COLOUR_BITS, [32, 'C']];
 
 const SWORDS = iconSvg(ICONS.swords);
 
@@ -533,11 +532,6 @@ function renderManaPool(root: HTMLElement, player: PlayerView, own: boolean, act
       el.title = own ? t('lblWebBoardManaFloatingOwn', amount, name) : t('lblWebBoardManaFloating', amount, name);
     });
 }
-
-const MANA_NAMES: Record<string, TextKey> = {
-  W: 'lblWhite', U: 'lblBlue', B: 'lblBlack', R: 'lblRed',
-  G: 'lblGreen', C: 'lblColorless',
-};
 
 // A hand is drawn as a few fanned card backs with its count. A click opens it in a window, for your own hand too
 function renderHandFan(el: HTMLElement, model: Model, player: PlayerView): void {

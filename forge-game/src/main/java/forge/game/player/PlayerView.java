@@ -243,6 +243,14 @@ public class PlayerView extends GameEntityView {
     public boolean hasAvailableActions() {
         return get(TrackableProperty.HasAvailableActions);
     }
+    /** The most mana the player can make, by the keys of forge.player.AvailableMana. */
+    public Map<Byte, Integer> getAvailableMana() {
+        return get(TrackableProperty.AvailableMana);
+    }
+    public void setAvailableMana(final Map<Byte, Integer> value) {
+        set(TrackableProperty.AvailableMana, value);
+    }
+
     public void setHasAvailableActions(boolean value) {
         set(TrackableProperty.HasAvailableActions, value);
     }

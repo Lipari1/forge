@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import forge.card.CardStateName;
+import forge.card.mana.ManaAtom;
 import forge.deck.Deck;
 import forge.game.Game;
 import forge.game.GameState;
@@ -12,13 +13,17 @@ import forge.game.phase.PhaseType;
 import forge.game.player.Player;
 import forge.game.zone.ZoneType;
 import forge.gamemodes.net.DeltaPacket;
+import forge.player.AvailableMana;
 import forge.web.match.MatchProbe;
 import forge.web.match.WebGuiGame;
 import org.testng.Assert;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 
+import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
 public class ActiveClientTest {
@@ -86,6 +91,54 @@ public class ActiveClientTest {
             WebHubTest.awaitTrue(() -> shown(browser, "Library"), "no library search reached the browser");
             Assert.assertTrue(browser.reloaded, "no reload happened mid-request");
             Assert.assertEquals(MatchProbe.skippedProperties(gui), 0);
+            TestBrowser.command(gui, TestBrowser.action("concede"));
+        });
+    }
+
+    // Each case is a battlefield, then the total now and untapped, then the most white, blue, black, red, green and colorless mana now
+    @Test(timeOut = 180000)
+    public void availableManaCountsWhatPermanentsMake() throws Exception {
+        final Object[][] cases = {
+                {"Plains;Plains;Island", 3, 3, new int[] {2, 1, 0, 0, 0, 0}},
+                {"Plains;Island|Tapped", 1, 2, new int[] {1, 0, 0, 0, 0, 0}},
+                {"Tundra;Tundra;Sol Ring", 4, 4, new int[] {2, 2, 0, 0, 0, 2}},
+                {"City of Brass;Forest", 2, 2, new int[] {1, 1, 1, 1, 2, 0}},
+                {"Island;Dimir Signet", 2, 2, new int[] {0, 1, 1, 0, 0, 0}},
+                {"Dimir Signet", 0, 0, new int[] {0, 0, 0, 0, 0, 0}},
+                {"Swamp;Swamp;Swamp;Cabal Coffers", 4, 4, new int[] {0, 0, 4, 0, 0, 0}},
+                {"Mirari's Wake;Forest;Plains", 4, 4, new int[] {2, 0, 0, 0, 2, 0}},
+                {"Nyxbloom Ancient;Forest", 3, 3, new int[] {0, 0, 0, 0, 3, 0}},
+                {"Llanowar Elves;Exotic Orchard", 2, 2, new int[] {0, 0, 0, 0, 2, 0}},
+                {"Gilded Lotus", 3, 3, new int[] {3, 3, 3, 3, 3, 0}},
+                {"Cascade Bluffs;Island", 2, 2, new int[] {0, 2, 0, 2, 0, 1}},
+        };
+        TestMatch.play(plains(), forests(), gui -> TestBrowser.held(gui, 50), (local, gui, browser) -> {
+            Assert.assertTrue(browser.atOwnMain.await(120, TimeUnit.SECONDS), "the web seat never reached its main phase");
+            final Game game = local.hostedMatch().getGame();
+            final Player web = game.getPlayers().stream().filter(WebTestSupport::isWebSeat).findFirst().orElseThrow();
+            final StringBuilder wrong = new StringBuilder();
+            for (final Object[] c : cases) {
+                giveWebSeat(game, "", (String) c[0], "Plains;Plains;Plains;Plains", "Forest", "");
+                final CompletableFuture<Map<Byte, Integer>> counted = new CompletableFuture<>();
+                game.getAction().invoke(() -> {
+                    try {
+                        counted.complete(AvailableMana.of(web));
+                    } catch (final RuntimeException e) {
+                        counted.completeExceptionally(e);
+                    }
+                });
+                final Map<Byte, Integer> mana = counted.get(30, TimeUnit.SECONDS);
+                final int[] colors = new int[ManaAtom.MANATYPES.length];
+                for (int i = 0; i < colors.length; i++) {
+                    colors[i] = mana.get(ManaAtom.MANATYPES[i]);
+                }
+                final String expected = c[1] + "/" + c[2] + Arrays.toString((int[]) c[3]);
+                final String found = mana.get(AvailableMana.TOTAL) + "/" + mana.get(AvailableMana.UNTAPPED) + Arrays.toString(colors);
+                if (!expected.equals(found)) {
+                    wrong.append("\n").append(c[0]).append(": expected ").append(expected).append(" found ").append(found);
+                }
+            }
+            Assert.assertEquals(wrong.toString(), "");
             TestBrowser.command(gui, TestBrowser.action("concede"));
         });
     }

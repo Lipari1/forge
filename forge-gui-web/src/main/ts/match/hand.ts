@@ -18,6 +18,8 @@ import { t, tCap } from '../text';
 import { zoneTitle } from './zones';
 import { frameColour, manaValue } from './gamerules';
 import { starterShowing } from './firstplayer';
+import { MANA, MANA_NAMES } from './mana';
+import { symbolUrl } from '../images';
 
 // Sorts by colour as Arena does. Each single colour comes in WUBRG order, then multicoloured, colourless, and lands last
 function colourRank(colours: number, type: string): number {
@@ -195,6 +197,7 @@ export function renderHand(model: Model, player: PlayerView | undefined, select:
     // A card another player may look at has been revealed to them
     el.classList.toggle('revealed', (c.PlayerMayLook ?? []).some(r => !!r && !model.localPlayers.includes(r.ref)));
   });
+  renderManaMax(player);
   if (drawDrawer(root, model, held, cards.length)) {
     byId('hand-cog').hidden = true;
     return;
@@ -207,6 +210,40 @@ export function layOutHand(): void {
   const root = byId('hand');
   fanOut(root, setting('handLayout') === 'flat');
   placeCog(root);
+}
+
+/** A total's key in AvailableMana, and what is added to a key for the count with everything untapped (forge.player.AvailableMana). */
+const TOTAL = 0;
+const UNTAPPED = 64;
+
+/** The most mana you can make now, in all and of each colour your permanents make, beside the hand. */
+function renderManaMax(player: PlayerView | undefined): void {
+  const root = byId('mana-max');
+  const mana = player?.AvailableMana;
+  root.hidden = !mana || !!player?.HasLost || isPortrait();
+  if (!mana || root.hidden) return;
+  if (!root.firstChild) {
+    root.innerHTML = '<div class="total"><span></span><b></b><i></i></div><div class="mana-kinds"></div>';
+    q(root, '.total span').textContent = t('lblWebHandMana');
+  }
+  const total = mana[TOTAL] ?? 0;
+  const most = mana[UNTAPPED] ?? 0;
+  q(root, '.total b').textContent = String(total);
+  q(root, '.total i').textContent = `/${most}`;
+  q(root, '.total').title = t('lblWebHandManaTotal', total, most);
+  reconcile<[number, string], HTMLElement>(q(root, '.mana-kinds'), MANA.filter(([bit]) => mana[bit + UNTAPPED]), ([bit]) => bit, ([, sym]) => {
+    const el = make('span', 'mana-kind');
+    el.innerHTML = '<img class="sym" alt="" draggable="false"><b></b>';
+    const img = q<HTMLImageElement>(el, 'img');
+    img.src = symbolUrl(sym);
+    img.alt = sym;
+    return el;
+  }, (el, [bit, sym]) => {
+    const amount = mana[bit] ?? 0;
+    q(el, 'b').textContent = String(amount);
+    el.classList.toggle('none', amount === 0);
+    el.title = t('lblWebHandManaColor', amount, t(MANA_NAMES[sym]), mana[bit + UNTAPPED] ?? 0);
+  });
 }
 
 /** The cog left of the first card opens the hand's settings. */
@@ -238,6 +275,9 @@ function placeCog(root: HTMLElement): void {
   const left = hand.left + card.offsetLeft - root.offsetLeft - lean - cog.offsetWidth - 18;
   cog.style.left = `${left}px`;
   cog.style.top = `${top}px`;
+  // The mana counts are left of the cog
+  const mana = byId('mana-max');
+  mana.style.left = `${left - mana.offsetWidth - 8}px`;
 }
 
 /** A card the player may cast can be dragged up out of the hand. Let go above the hand, it is played as a click would play it. */

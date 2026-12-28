@@ -1831,6 +1831,7 @@ public class PlayerControllerHuman extends PlayerController implements IGameCont
     @Override
     public List<SpellAbility> chooseSpellAbilityToPlay() {
         final MagicStack stack = getGame().getStack();
+        getPlayer().getView().setAvailableMana(AvailableMana.of(getPlayer()));
 
         // Skip when already yielding — yield proceeds regardless of available-actions.
         // shouldAutoYield, not isYieldActive: it clears yields that have run their course, so an expiring one no longer skips the scan

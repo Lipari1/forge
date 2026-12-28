@@ -207,6 +207,7 @@ public enum TrackableProperty {
     HasPriority(TrackableTypes.BooleanType, FreezeMode.IgnoresFreeze),
     HasLost(TrackableTypes.BooleanType),
     HasAvailableActions(TrackableTypes.BooleanType),
+    AvailableMana(TrackableTypes.ManaMapType),
 
     NumManaShards(TrackableTypes.IntegerType),
 
