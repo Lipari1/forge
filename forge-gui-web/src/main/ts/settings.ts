@@ -101,8 +101,10 @@ export const SETTINGS: SettingDef[] = [
     options: [['full', t('lblWebOptionsFull')], ['system', t('lblWebOptionsSystem')], ['reduced', t('lblWebOptionsReduced')]], def: 'full',
   },
   {
-    section: t('lblLayout'), key: 'boardLayout', label: t('lblMultiplayerFieldLayout'), type: 'tiles', def: 'columns',
+    section: t('lblLayout'), key: 'boardLayout', label: t('lblMultiplayerFieldLayout'), type: 'tiles', def: 'spotlight',
     options: [
+      { value: 'spotlight', label: t('lblWebOptionsSpotlight'), hint: t('lblWebOptionsSpotlightHint'), unavailable: tabsOnly,
+        picture: `${theirs(4, 4, 22)}${theirs(29, 4, 46)}${theirs(78, 4, 22)}${YOURS}` },
       { value: 'columns', label: t('lblColumns'), hint: t('lblWebOptionsColumnsHint'), unavailable: tabsOnly,
         picture: `${theirs(4, 4, 30)}${theirs(37, 4, 30)}${theirs(70, 4, 30)}${YOURS}` },
       { value: 'quadrants', label: t('lblWebOptionsQuadrants'), hint: t('lblWebOptionsQuadrantsHint'), unavailable: tabsOnly,

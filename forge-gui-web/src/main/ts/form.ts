@@ -1,8 +1,9 @@
-// Which layout the page uses. Portrait is a phone or tablet held upright. Everything else uses the desktop layout
+// Which layout the page uses. Portrait is a phone or tablet held upright, or a window as narrow as a phone. Everything else uses the desktop layout
 
 import { isTyping } from './dom';
 
-const QUERY = '(orientation: portrait) and (max-width: 899px)';
+// A tall window on a computer has a mouse, and the desktop layout then shows every opponent, which a phone's cannot
+const QUERY = '(orientation: portrait) and (max-width: 899px) and (pointer: coarse), (orientation: portrait) and (max-width: 599px)';
 
 let portrait = false;
 

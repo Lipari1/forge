@@ -1496,3 +1496,49 @@ html[data-motion="reduced"] .avatar.hit, html[data-motion="reduced"] .avatar.hit
 /* The place of a sticker peeled off its sheet is hatched with a dashed edge. So it reads as gone without relying on colour. */
 .stickers .stk.peeled { filter: none; border: .5cqw dashed #9c8f73; border-radius: 1.5cqw; background: repeating-linear-gradient(135deg, #e9dfc6 0 1.2cqw, #c9bc9c 1.2cqw 2.4cqw); }
 .text-option .stk-cut { display: inline-block; height: 26px; margin-right: 8px; vertical-align: middle; background-repeat: no-repeat; border-radius: 4px; }
+
+/* Spotlight: every opponent stays in view across the top, and the one whose turn it is has the largest seat. On your turn your half is the larger one. (board.ts) */
+#match[data-spotlight] { grid-template-rows: minmax(0, 1.45fr) auto minmax(0, 1fr) auto; }
+#match[data-spotlight="mine"] { grid-template-rows: minmax(0, 1.1fr) auto minmax(0, 1fr) auto; }
+#match[data-spotlight] #opponent.many { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#match[data-spotlight][data-opponents="2"] #opponent.many { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#match[data-spotlight] #opponent.many:has(> .lead:nth-child(1)) { grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr) minmax(0, 1fr); }
+#match[data-spotlight] #opponent.many:has(> .lead:nth-child(2)) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr) minmax(0, 1fr); }
+#match[data-spotlight] #opponent.many:has(> .lead:nth-child(3)) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.9fr); }
+#match[data-spotlight][data-opponents="2"] #opponent.many:has(> .lead:nth-child(1)) { grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); }
+#match[data-spotlight][data-opponents="2"] #opponent.many:has(> .lead:nth-child(2)) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr); }
+/* A seat's details take one short row, so its cards get the height */
+#match[data-spotlight] .seat.compact { --tile-w: 34px; gap: 4px; padding: 6px 8px; background: color-mix(in srgb, var(--tint) 4%, transparent); }
+#match[data-spotlight] .seat.compact.lead { --tile-w: 42px; }
+#match[data-spotlight] .seat.compact .player { flex-wrap: nowrap; justify-content: space-between; align-items: center; min-width: 0; }
+#match[data-spotlight] .seat.compact .player-id { grid-template-columns: auto minmax(0, 1fr); gap: 0 10px; justify-items: start; min-width: 0; }
+#match[data-spotlight] .seat.compact .avatar { grid-column: 1; grid-row: 1 / 3; width: 42px; height: 42px; }
+#match[data-spotlight] .seat.compact .avatar .life { font-size: 13px; }
+#match[data-spotlight] .seat.compact .name { max-width: 100%; }
+/* Clear of the mark on the portrait of the player who went first */
+#match[data-spotlight] .seat.compact .player-id:has(> .avatar.first) .name { padding-left: 16px; }
+#match[data-spotlight] .seat.compact .hand-fan { grid-column: 2; }
+#match[data-spotlight] .seat.compact .zone-tiles { flex: none; }
+#match[data-spotlight] .seat.compact .zone-tile .zone-name { display: none; }
+#match[data-spotlight] .seat.compact.lead .avatar { width: 54px; height: 54px; }
+#match[data-spotlight] .seat.compact.lead .avatar .life { font-size: 15px; }
+#match[data-spotlight] .seat.compact.lead .name { font-size: 16px; }
+/* Less empty space round the rows, which battlefield.ts turns into larger cards */
+#match[data-spotlight] .seat.compact .battlefield { --glow: 6px; --fit-spare: 32px; }
+#match[data-spotlight] .seat.compact .row { padding-top: 9px; }
+/* The player's turn is said in words too, beside the gold border every layout uses */
+#match[data-spotlight] .seat.compact.turn { border-color: var(--accent-2); box-shadow: 0 0 0 1px var(--accent-2), 0 0 26px color-mix(in srgb, var(--accent-2) 26%, transparent); }
+#match[data-spotlight] .seat.compact.turn::after { content: attr(data-turn-label); position: absolute; left: 50%; top: 0; translate: -50% 0; padding: 2px 12px 3px; border-radius: 0 0 8px 8px;
+  background: var(--accent-2); color: #1d1705; font-size: 11.5px; font-weight: 700; pointer-events: none; }
+.seat > .enlarge { position: absolute; left: 6px; bottom: 6px; z-index: 7; width: 28px; height: 28px; padding: 5px; opacity: .55; }
+.seat > .enlarge[hidden] { display: none; }
+.seat > .enlarge:is(:hover, :focus-visible) { opacity: 1; }
+.seat > .enlarge svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* A narrow window, such as half a screen, has more height than width. The largest seat then has a row to itself, with the others below it */
+@media (max-width: 1000px) {
+  #match[data-spotlight] { --side-w: 200px; }
+  #match[data-spotlight][data-opponents="3"] { grid-template-rows: minmax(0, 2.6fr) auto minmax(0, 1fr) auto; }
+  #match[data-spotlight][data-opponents="3"] #opponent.many:has(> .seat) { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); }
+  #match[data-spotlight="theirs"][data-opponents="3"] #opponent.many > .lead { grid-column: 1 / 3; grid-row: 1; }
+  #match[data-spotlight="mine"][data-opponents="3"] #opponent.many > .seat:nth-child(1) { grid-column: 1 / 3; }
+}

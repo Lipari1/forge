@@ -18,7 +18,7 @@ import { createCard, forgetPictures, updateCard, type CardClick } from './cards'
 import { playerAvatarUrl, playerSleeveUrl, cssUrl, ROBOT_ICON } from '../avatarsleeves';
 import { animateCardMoves, noteBoard, resetMotion, showCount } from './motion';
 import { boardBehind } from './pauserules';
-import { byId, q, playOnce, replay, make, onPressOutside, relayout } from '../dom';
+import { byId, q, playOnce, reducedMotion, replay, make, onPressOutside, relayout } from '../dom';
 import { setting } from '../settings';
 import { logTints } from './log';
 import type { Actions } from '../actions';
@@ -98,15 +98,19 @@ export function renderMatch(model: Model, actions: Actions, events: readonly Gam
   renderGameOver(model, g, actions);
   renderOpening(model, actions, events, wasStarting);
   animateCardMoves(model, events);
+  slideSeats();
 }
 
 /** The seat order. It is set once when the game is first drawn, so a card that reverses the turn order does not move any seat. */
 let seating: number[] | null = null;
+/** Whether your own seat was known when the order was set. It may not be in a match's first state, and the order starts from it. */
+let seatedYou = false;
 
 function seated(model: Model): PlayerView[] {
   const everyone = players(model);
-  if (!seating) {
-    const mine = everyone.findIndex(p => isLocal(model, p));
+  const mine = everyone.findIndex(p => isLocal(model, p));
+  if (!seating || (!seatedYou && mine >= 0)) {
+    seatedYou = mine >= 0;
     const from = Math.max(0, mine);
     seating = [...everyone.slice(from), ...everyone.slice(0, from)].map(p => p.$key);
   }
@@ -120,8 +124,8 @@ function seated(model: Model): PlayerView[] {
 }
 
 /**
- * One opponent gets the top half as a full seat. Two or three share it in columns or quarters, unless the tabs layout is chosen. Four or more opponents, and a
- * phone, always get tabs. Teams that share their turns always get quarters, so your teammate sits beside you.
+ * One opponent gets the top half as a full seat. Two or three share it, unless the tabs layout is chosen: in the spotlight layout the player whose turn it is
+ * gets the most room, and in columns or quarters all get the same. Four or more opponents, and a phone, always get tabs. Teams that share their turns always get quarters, so your teammate sits beside you.
  */
 function renderOpponents(root: HTMLElement, model: Model, onField: CardView[], actions: Actions, select: CardClick): void {
   const across = seated(model);
@@ -129,16 +133,19 @@ function renderOpponents(root: HTMLElement, model: Model, onField: CardView[], a
   const pairs = sharesTurns(model);
   const tabbed = many && (isPortrait() || across.length > 3 || (!pairs && setting('boardLayout') === 'tabs'));
   const quads = many && !tabbed && (pairs || setting('boardLayout') === 'quadrants');
+  const spotlight = many && !tabbed && !quads && setting('boardLayout') === 'spotlight';
   const match = byId('match');
   match.classList.toggle('many', many);
   match.classList.toggle('quads', quads);
   match.dataset.opponents = String(across.length);
+  const lead = spotlight ? leadSeat(match, model, across) : null;
   if (root.classList.contains('many') !== many) {
     root.replaceChildren();
     delete root.dataset.player;
     root.classList.toggle('many', many);
     root.classList.toggle('seat', !many);
   }
+  if (!spotlight) delete match.dataset.spotlight;
   if (!many) {
     renderSeat(root, model, across[0], onField, actions, select);
     renderSeatTabs(root, model, [], []);
@@ -149,6 +156,7 @@ function renderOpponents(root: HTMLElement, model: Model, onField: CardView[], a
   reconcile(root, across, p => p.$key,
     () => {
       const el = make('section', 'seat compact');
+      el.dataset.turnLabel = t('lblWebSeatTheirTurn');
       return el;
     },
     (el, p) => {
@@ -158,9 +166,73 @@ function renderOpponents(root: HTMLElement, model: Model, onField: CardView[], a
       el.classList.toggle('compact', (!tabbed && !mate) || isPortrait());
       el.classList.toggle('mate', mate);
       el.style.setProperty('--tint', tints.find(t => t.name === p.Name)?.colour ?? 'var(--muted)');
+      el.classList.toggle('lead', p.$key === lead);
       renderSeat(el, model, p, onField, actions, select);
+      renderEnlarge(el, p, spotlight && p.$key !== lead, game(model)?.Turn ?? 0);
     });
   renderSeatTabs(root, model, tabbed ? across : [], tints);
+}
+
+/** The match's and the opponents' grid tracks as last drawn, so a new size can slide in from the old one. */
+let tracks: { rows: string; columns: string } | null = null;
+/** What decided those tracks. The boards slide only when this changes, not when the window does. */
+let shape = '';
+let sliding: Animation[] = [];
+
+/**
+ * Sets the spotlight layout's sizes and returns the opponent who gets the most room: the one the player enlarged this turn, or else the one whose turn it is.
+ * On your own turn your half grows, and the opponents are the same size, because any of them may be your target.
+ */
+function leadSeat(match: HTMLElement, model: Model, across: PlayerView[]): number | null {
+  const g = game(model);
+  const turn = g?.Turn ?? 0;
+  const active = g?.PlayerTurn?.ref ?? null;
+  const theirs = across.some(o => o.$key === active);
+  const picked = ui.openSeat !== null && ui.seatChosenTurn === turn;
+  ui.openSeat = seatToOpen({ open: ui.openSeat, seats: across.map(o => o.$key), active, turn, chosenTurn: ui.seatChosenTurn });
+  match.dataset.spotlight = theirs || picked ? 'theirs' : 'mine';
+  return theirs || picked ? ui.openSeat : null;
+}
+
+/** The button in the corner of a small seat that enlarges it until the turn ends. */
+function renderEnlarge(seat: HTMLElement, player: PlayerView, shown: boolean, turn: number): void {
+  let button = seat.querySelector<HTMLButtonElement>(':scope > .enlarge');
+  if (!button) {
+    if (!shown) return;
+    button = make('button', 'enlarge');
+    button.innerHTML = iconSvg('<path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/>');
+    button.title = t('lblWebBoardEnlargeSeat');
+    button.setAttribute('aria-label', t('lblWebBoardEnlargeSeat'));
+    seat.append(button);
+  }
+  button.hidden = !shown;
+  button.onclick = () => changeUi(u => { u.openSeat = player.$key; u.seatChosenTurn = turn; });
+}
+
+/**
+ * Slides the boards to their new sizes when another seat takes the spotlight. The page is laid out at the new sizes first, so the cards are already fitted to
+ * them, and the grid's tracks then run from the old sizes to the new.
+ */
+function slideSeats(): void {
+  const match = byId('match');
+  const seats = byId('opponent');
+  const spotlight = match.dataset.spotlight;
+  const lead = seats.querySelector<HTMLElement>(':scope > .lead')?.dataset.player;
+  const now = spotlight ? `${spotlight} ${lead ?? ''}` : '';
+  if (now === shape && sliding.some(a => a.playState === 'running')) return;
+  const drawn = { rows: getComputedStyle(match).gridTemplateRows, columns: getComputedStyle(seats).gridTemplateColumns };
+  const was = tracks;
+  const moved = shape !== '' && now !== '' && shape !== now;
+  tracks = drawn;
+  shape = now;
+  if (!moved || !was || reducedMotion()) return;
+  const how = { duration: 380, easing: 'cubic-bezier(.2,.7,.3,1)' };
+  sliding = [match.animate([{ gridTemplateRows: was.rows }, { gridTemplateRows: drawn.rows }], how)];
+  if (was.columns.split(' ').length === drawn.columns.split(' ').length) {
+    sliding.push(seats.animate([{ gridTemplateColumns: was.columns }, { gridTemplateColumns: drawn.columns }], how));
+  }
+  // A card that came in during the slide was fitted to a board on its way to another size
+  sliding[0].onfinish = () => { sliding = []; relayout(); };
 }
 
 /** The seat shown last. When the open seat changes, the new seat slides in and the board is laid out again. */
@@ -190,10 +262,10 @@ function renderSeatTabs(root: HTMLElement, model: Model, across: PlayerView[], t
   root.classList.toggle('tabbed', tabbed);
   match.classList.toggle('tabbed', tabbed);
   if (!tabbed) {
-    if (shownSeat !== null) {
-      for (const seat of root.querySelectorAll<HTMLElement>(':scope > .seat')) seat.hidden = false;
-      shownSeat = null;
-    }
+    // Always, whatever shownSeat says. A match's first state can come before the server says which player is yours. That counts one opponent too many, which may
+    // draw tabs and hide seats, and a reset in between forgets that it did
+    for (const seat of root.querySelectorAll<HTMLElement>(':scope > .seat')) seat.hidden = false;
+    shownSeat = null;
     return;
   }
   const g = game(model);
@@ -613,6 +685,7 @@ export function resetTable(): void {
   resetStarter();
   resetOpening();
   seating = null;
+  seatedYou = false;
   shownSeat = null;
   outSaid = false;
   document.getElementById('out-banner')?.remove();
