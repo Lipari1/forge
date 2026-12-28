@@ -25,6 +25,9 @@ let port = 0;
 let address = null;
 /** Whether this network hides the address, which the host would otherwise take for a broken link. */
 let hidden = false;
+/** What the bar says while there is no address, and what cloudflared wrote lately, for a report. */
+let trouble = null;
+const lines = [];
 let window = null;
 let bar = null;
 let copied = null;
@@ -47,6 +50,7 @@ function onAddress(url) {
   address = url;
   portal.config.publicUrl = url;
   hidden = false;
+  if (url) trouble = null;
   if (url) foundHere(url).then(found => { if (address === url) { hidden = !found; showStatus(); } });
   if (url) for (const go of waiting) go();
   showStatus();
@@ -80,7 +84,7 @@ async function startPortal() {
 
 function showStatus() {
   if (!bar || bar.webContents.isDestroyed()) return;
-  bar.webContents.send('status', { online: !!address, hidden, table: openTables()[0]?.name ?? null, copied, invite: portal.accounts.invite });
+  bar.webContents.send('status', { online: !!address, hidden, trouble, table: openTables()[0]?.name ?? null, copied, invite: portal.accounts.invite });
 }
 
 async function openWindow() {
@@ -139,10 +143,12 @@ async function openWindow() {
 }
 
 ipcMain.on('copy', (event, what) => {
-  const text = what === 'code' ? portal.accounts.invite : inviteLink();
+  // The report leaves out the name of the player's Windows account, which is in the paths
+  const report = () => [`Commander Tables ${app.getVersion()}`, trouble ?? 'no problem noted', ...lines].join('\n').replaceAll(app.getPath('home'), '~');
+  const text = what === 'code' ? portal.accounts.invite : what === 'report' ? report() : inviteLink();
   if (!text) return;
   clipboard.writeText(text);
-  copied = what === 'code' ? 'code' : 'link';
+  copied = what === 'code' || what === 'report' ? what : 'link';
   clearTimeout(copiedTimer);
   copiedTimer = setTimeout(() => { copied = null; showStatus(); }, 2000);
   showStatus();
@@ -183,7 +189,10 @@ else app.whenReady().then(async () => {
   try {
     await startPortal();
     const cloudflared = path.join(RESOURCES, `cloudflared${EXE}`);
-    if (!CHECK && existsSync(cloudflared)) stopTunnel = openTunnel(cloudflared, port, onAddress);
+    if (!CHECK && existsSync(cloudflared)) stopTunnel = openTunnel(cloudflared, port, onAddress, {
+      say: text => { trouble = text; showStatus(); },
+      line: text => { lines.push(`${new Date().toISOString().slice(11, 19)} ${text}`); lines.splice(0, lines.length - 80); },
+    });
     if (CHECK) {
       await check();
       console.log('Check passed.');

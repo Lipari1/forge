@@ -22,6 +22,7 @@
   <button id="tables">All tables</button>
   <span id="dot"></span>
   <span id="state" role="status">Getting your public link…</span>
+  <button id="report" hidden title="Copies what the link program wrote, to find out what is wrong">Copy report</button>
   <button id="code" title="Your friends need this code once, to create their account">Invite code</button>
   <button id="copy" disabled>Copy invite link</button>
 <script>
@@ -29,13 +30,16 @@
   const write = (id, text) => { if (el(id).textContent !== text) el(id).textContent = text; };
   el('copy').onclick = () => host.copy('link');
   el('code').onclick = () => host.copy('code');
+  el('report').onclick = () => host.copy('report');
   el('tables').onclick = () => host.tables();
-  host.onStatus(({ online, hidden, table, copied, invite }) => {
+  host.onStatus(({ online, hidden, trouble, table, copied, invite }) => {
     document.body.classList.toggle('online', online);
     el('copy').disabled = !online;
     write('copy', copied === 'link' ? 'Link copied' : 'Copy invite link');
+    el('report').hidden = online || !trouble;
+    write('report', copied === 'report' ? 'Report copied' : 'Copy report');
     write('code', copied === 'code' ? 'Code copied' : `Code: ${invite}`);
-    write('state', !online ? 'Getting your public link…'
+    write('state', !online ? trouble ?? 'Getting your public link…'
       : hidden ? 'This network cannot find your link. Your friends may still open it. If not, they can turn on secure DNS in their browser.'
       : table ? `“${table}” is online. Send the link to your friends.` : 'Online. Open a table, then send the link to your friends.');
   });
