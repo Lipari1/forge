@@ -42,6 +42,7 @@ import java.util.function.ObjIntConsumer;
  * Manages delta synchronization between server and clients.
  * Tracks changes to TrackableObjects via per-consumer dirty tracking and builds
  * minimal delta packets using property maps.
+ * Its methods hold a lock, because the host can hand a seat to the AI while the game thread sends an update.
  */
 public class DeltaSyncManager implements IHasForgeLog {
 
@@ -111,7 +112,7 @@ public class DeltaSyncManager implements IHasForgeLog {
      * rather than letting the exception reach the caller — on the game thread that would end
      * the game loop and leave the match unable to continue.
      */
-    public DeltaPacket collectDeltas(GameView gameView) {
+    public synchronized DeltaPacket collectDeltas(GameView gameView) {
         Map<Integer, Map<TrackableProperty, Object>> objectDeltas = new HashMap<>();
         // need parent-before-child insertion order
         Map<Integer, Map<TrackableProperty, Object>> newObjects = new LinkedHashMap<>();
@@ -472,7 +473,7 @@ public class DeltaSyncManager implements IHasForgeLog {
      * (which sees an empty view). Objects already registered by collectDeltas'
      * new-object path are skipped — their consumers and dirty bits are preserved.
      */
-    public void registerNewObjects(GameView gameView) {
+    public synchronized void registerNewObjects(GameView gameView) {
         if (gameView == null) {
             return;
         }
@@ -582,7 +583,7 @@ public class DeltaSyncManager implements IHasForgeLog {
      * Called when a resync is requested due to checksum mismatch.
      * Halves the checksum interval (more frequent checks) and resets clean streak.
      */
-    public void onResyncRequested() {
+    public synchronized void onResyncRequested() {
         cleanChecksumStreak = 0;
         int oldInterval = checksumInterval;
         checksumInterval = Math.max(MIN_CHECKSUM_INTERVAL, checksumInterval / 2);
@@ -608,7 +609,7 @@ public class DeltaSyncManager implements IHasForgeLog {
      * It registers no consumer, because registering writes an object's consumer map while set() on another thread may iterate it.
      * Returns null if the view is null or every walk attempt hit a concurrent modification.
      */
-    public Map<Integer, Map<TrackableProperty, Object>> snapshot(GameView gameView) {
+    public synchronized Map<Integer, Map<TrackableProperty, Object>> snapshot(GameView gameView) {
         if (gameView == null) {
             return null;
         }
@@ -629,7 +630,7 @@ public class DeltaSyncManager implements IHasForgeLog {
     /**
      * Send every object as new on the next {@link #collectDeltas}, keeping the sequence and checksum cadence.
      */
-    public void resendAll() {
+    public synchronized void resendAll() {
         for (TrackableObject obj : registeredByKey.values()) {
             obj.unregisterConsumer(consumerId);
         }
@@ -641,7 +642,7 @@ public class DeltaSyncManager implements IHasForgeLog {
      * Unregisters this consumer from all tracked objects.
      * After reset, the next sync will be treated as a fresh initial sync.
      */
-    public void reset() {
+    public synchronized void reset() {
         resendAll();
         sequenceNumber = 0;
         packetsSinceLastChecksum = 0;

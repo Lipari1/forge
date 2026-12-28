@@ -2609,10 +2609,9 @@ public class Player extends GameEntity implements Comparable<Player> {
     }
 
     public final PlayerController getController() {
-        if (!controlledBy.isEmpty()) {
-            return controlledBy.lastEntry().getValue().getValue();
-        }
-        return controller;
+        // Read once: other threads ask while the game thread ends an effect that controls this player
+        final var control = controlledBy.lastEntry();
+        return control == null ? controller : control.getValue().getValue();
     }
 
     public final Player getControllingPlayer() {
