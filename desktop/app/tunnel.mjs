@@ -4,8 +4,10 @@ import { spawn } from 'node:child_process';
 import { reach } from './reach.mjs';
 
 const TIMES = { first: 5000, retry: 5000, check: 30_000, wait: 3000, register: 45_000, refused: 120_000 };
-/** An address is given up after this many checks in a row find it dead. A new one takes some time to work everywhere. */
-const DEAD = { fresh: 24, used: 3 };
+/**
+ * An address is given up after this many checks in a row find it dead. 
+ * A new one gets 45 minutes, because Cloudflare can take more than twenty to publish it, and another would start from zero. */
+const DEAD = { fresh: 540, used: 6 };
 /** Without an answer either way for this many checks, a new address is given to the host as it is. */
 const UNSURE = 4;
 
@@ -40,6 +42,7 @@ export function openTunnel(program, port, report, log = {}, probe = reach, times
     let text = '';
     let dead = 0;
     let unsure = 0;
+    let last = null;
     // By default cloudflared uses UDP, which some networks block or lose. Every other attempt uses TCP
     const protocol = attempts++ % 2 ? ['--protocol', 'http2'] : [];
     const mine = child = spawn(program, ['tunnel', '--no-autoupdate', ...protocol, '--url', `http://127.0.0.1:${port}`], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
@@ -66,8 +69,9 @@ export function openTunnel(program, port, report, log = {}, probe = reach, times
         ended(online ? 'The link stopped working. Getting a new one…' : 'Cloudflare gave a link that does not work. Getting another…');
         return;
       }
-      log.line?.(`${url} is ${state}`);
-      if (!online && state === 'down' && dead === 4) log.say?.('Waiting for Cloudflare to publish your link. This can take two minutes…');
+      if (state !== last) log.line?.(`${url} is ${state}`);
+      last = state;
+      if (!online && state === 'down' && dead === 4) log.say?.('Cloudflare is slow to publish links at the moment. Leave the app open: it can take 25 minutes.');
       if (!online && (state === 'up' || unsure >= UNSURE)) {
         online = true;
         failures = 0;
@@ -79,6 +83,8 @@ export function openTunnel(program, port, report, log = {}, probe = reach, times
     checks = setTimeout(() => ended(), times.register);
     child.stderr.on('data', chunk => {
       log.line?.(String(chunk).trimEnd());
+      // Cloudflare has dropped the tunnel, and cloudflared would go on asking for it
+      if (/Unauthorized: Tunnel not found/i.test(chunk)) return ended('Cloudflare dropped the link. Getting a new one…');
       if (registered) return;
       text = (text + chunk).slice(-8192);
       url ??= text.match(/https:\/\/(?!api\.)[a-z0-9-]+\.trycloudflare\.com/)?.[0] ?? null;

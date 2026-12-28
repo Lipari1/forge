@@ -1,10 +1,11 @@
 // Whether the public address works, asked the way a guest far away would reach it.
 //
-// The names are looked up at two public services over https, and not by this computer's own resolver: that one remembers a
-// name it once failed to find, and some networks block the names of quick tunnels.
+// A new name can take twenty minutes to exist. A resolver that is asked before that remembers for a while that it is missing,
+// also for the guests who use the same resolver. So the question goes to Cloudflare's own name servers, which remember nothing.
+// Only when they cannot be asked does it go to public services, over https.
 
 import https from 'node:https';
-import { lookup } from 'node:dns/promises';
+import { lookup, Resolver, resolve4, resolveNs } from 'node:dns/promises';
 
 const RESOLVERS = ['https://1.1.1.1/dns-query', 'https://8.8.8.8/resolve'];
 const TIMEOUT_MS = 8000;
@@ -21,6 +22,21 @@ async function resolve(service, name) {
   }
 }
 
+const servers = new Map();
+
+/** The addresses of a name as its own name servers know it, with the same meaning as above. */
+async function authority(name) {
+  try {
+    const zone = name.split('.').slice(-2).join('.');
+    if (!servers.has(zone)) servers.set(zone, (await Promise.all((await resolveNs(zone)).slice(0, 2).map(ns => resolve4(ns)))).map(ips => ips[0]));
+    const resolver = new Resolver({ timeout: 3000, tries: 2 });
+    resolver.setServers(servers.get(zone));
+    return await resolver.resolve4(name);
+  } catch (e) {
+    return e.code === 'ENOTFOUND' || e.code === 'ENODATA' ? (servers.has(name.split('.').slice(-2).join('.')) ? [] : null) : null;
+  }
+}
+
 /** The status the address answers with, or null when nothing answers. */
 const statusOf = (url, ip) => new Promise(done => {
   const { hostname } = new URL(url);
@@ -34,7 +50,9 @@ const statusOf = (url, ip) => new Promise(done => {
 
 /** 'up' when a guest can open the address, 'down' when Cloudflare says it leads nowhere, and 'unknown' when this computer cannot tell. */
 export async function reach(url) {
-  const found = await Promise.all(RESOLVERS.map(service => resolve(service, new URL(url).hostname)));
+  const { hostname } = new URL(url);
+  const own = await authority(hostname);
+  const found = own ? [own] : await Promise.all(RESOLVERS.map(service => resolve(service, hostname)));
   const ip = found.flat().find(Boolean);
   if (!ip) return found.includes(null) ? 'unknown' : 'down';
   const status = await statusOf(url, ip);
