@@ -121,6 +121,10 @@ export const SETTINGS: SettingDef[] = [
     options: [['dark', t('lblWebPlaymatDark')], ['dim', t('lblWebPlaymatDim')], ['light', t('lblWebPlaymatLight')], ['bright', t('lblWebPlaymatBright')]], def: 'dim',
   },
   {
+    section: t('lblCards'), key: 'boardCards', label: t('lblWebOptionsBoardCards'), hint: t('lblWebOptionsBoardCardsHint'), type: 'choice',
+    options: [['art', t('lblWebOptionsBoardCardsArt')], ['full', t('lblWebOptionsBoardCardsFull')]], def: 'art',
+  },
+  {
     section: t('lblCards'), key: 'previewSize', label: t('lblWebOptionsPreviewSize'), hint: t('lblWebOptionsPreviewSizeHint'), type: 'choice',
     options: [['small', t('lblWebOptionsSmall')], ['medium', t('lblMedium')], ['large', t('lblWebOptionsLarge')]], def: 'medium',
   },
@@ -373,6 +377,7 @@ function apply(): void {
   root.style.setProperty('--hand-w', `${Math.round(88 * hand)}px`);
   root.style.setProperty('--hand-h', `${Math.round(123 * hand)}px`);
   root.dataset.preview = String(setting('previewSize'));
+  root.dataset.boardCards = String(setting('boardCards'));
   const mat = PLAYMATS.find(m => m.id === setting('playmat'));
   root.style.setProperty('--playmat', mat?.image ? `url("${mat.image}")` : 'none');
   root.dataset.playmat = mat?.image ? String(setting('playmatBrightness')) : '';

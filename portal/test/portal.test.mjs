@@ -131,6 +131,6 @@ test('an empty table closes, and its players are sent back to the list', async (
   socket.destroy();
   await until(() => !portal.tables.has(table.id), 'table closed');
   const res = await a.ask('/');
-  assert.match(await res.text(), /Salons Commander/);
+  assert.match(await res.text(), /Commander Tables/);
   assert.equal(a.jar.salon, undefined);
 });

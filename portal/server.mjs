@@ -175,7 +175,7 @@ export function createPortal(config) {
       answer.pipe(res);
       answer.on('error', () => res.destroy());
     });
-    up.on('error', () => { if (res.headersSent) res.destroy(); else send(res, 502, { error: 'La table ne répond pas.' }); });
+    up.on('error', () => { if (res.headersSent) res.destroy(); else send(res, 502, { error: 'The table is not responding.' }); });
     res.on('close', () => up.destroy());
     req.pipe(up);
   }
@@ -215,26 +215,26 @@ export function createPortal(config) {
 
   async function openRequest(req, res) {
     const profile = profileOf(req);
-    if (!sameOrigin(req) || !profile) return send(res, 403, { error: 'Recharge la page et réessaie.' });
+    if (!sameOrigin(req) || !profile) return send(res, 403, { error: 'Reload the page and try again.' });
     let asked;
     try {
       asked = await body(req);
     } catch {
-      return send(res, 400, { error: 'Demande illisible.' });
+      return send(res, 400, { error: 'The request could not be read.' });
     }
     const name = typeof asked?.name === 'string' ? asked.name.replace(/\s+/g, ' ').trim().slice(0, 40) : '';
-    if (!name) return send(res, 400, { error: 'Donne un nom à ta table.' });
+    if (!name) return send(res, 400, { error: 'Give your table a name.' });
     // A second Forge on the same folder would overwrite the first one's decks and preferences
     const mine = [...tables.values()].find(t => t.profile === profile);
-    if (mine) return send(res, 409, { error: 'Tu as déjà une table ouverte.', table: view(mine, profile) });
-    if (tables.size >= config.maxTables) return send(res, 503, { error: 'Toutes les tables sont prises. Réessaie dans un moment.' });
-    if (tooManyOpens(addressOf(req))) return send(res, 429, { error: 'Trop de tables ouvertes en peu de temps. Réessaie plus tard.' });
+    if (mine) return send(res, 409, { error: 'You already have a table open.', table: view(mine, profile) });
+    if (tables.size >= config.maxTables) return send(res, 503, { error: 'Every table is taken. Try again in a while.' });
+    if (tooManyOpens(addressOf(req))) return send(res, 429, { error: 'Too many tables opened in a short time. Try again later.' });
     const base = config.publicUrl ?? `${secure(req) ? 'https' : 'http'}://${req.headers.host}`;
     try {
       send(res, 201, { table: view(await open(profile, name, asked.public !== false, base), profile) });
     } catch (e) {
       console.error(e);
-      send(res, 500, { error: "La table n'a pas pu démarrer." });
+      send(res, 500, { error: "The table could not start." });
     }
   }
 
@@ -248,7 +248,7 @@ export function createPortal(config) {
     if (pathname === '/api/tables' && req.method === 'POST') return void openRequest(req, res);
     if (pathname.startsWith('/api/tables/') && req.method === 'DELETE') {
       const table = tables.get(pathname.slice('/api/tables/'.length));
-      if (!sameOrigin(req) || !table || table.profile !== profileOf(req)) return send(res, 403, { error: "Cette table n'est pas à toi." });
+      if (!sameOrigin(req) || !table || table.profile !== profileOf(req)) return send(res, 403, { error: "That table is not yours." });
       close(table);
       return send(res, 200, {});
     }
@@ -264,7 +264,7 @@ export function createPortal(config) {
     const table = tableOf(req);
     if (table) return forward(req, res, table);
     if (pathname === '/') return portalPage(req, res, cookies(req).salon ? 'gone' : null);
-    send(res, 404, { error: 'Introuvable.' });
+    send(res, 404, { error: 'Not found.' });
   });
 
   server.on('upgrade', (req, socket, head) => {

@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Salons Commander</title>
+<title>Commander Tables</title>
 <style>
   :root { color-scheme: dark; --ink: #e8ebf1; --soft: #a9b1c0; --line: #323b4d; --panel: #1e2532; --gold: #f2c14e; --bad: #ff9c8f; }
   * { box-sizing: border-box; }
@@ -36,22 +36,22 @@
 </head>
 <body>
 <main>
-  <h1>Salons Commander</h1>
-  <p class="lead">Ouvre une table, envoie le lien à tes amis et jouez dans le navigateur. Le jeu applique les règles.</p>
+  <h1>Commander Tables</h1>
+  <p class="lead">Open a table, send your friends the link and play in the browser. The game enforces the rules.</p>
   <form id="open">
-    <label class="name">Nom de la table
-      <input type="text" name="name" maxlength="40" required autocomplete="off" placeholder="Commander du vendredi">
+    <label class="name">Table name
+      <input type="text" name="name" maxlength="40" required autocomplete="off" placeholder="Friday night Commander">
     </label>
-    <label class="private"><input type="checkbox" name="private"> Privée (sur lien seulement)</label>
-    <button class="primary">Ouvrir une table</button>
+    <label class="private"><input type="checkbox" name="private"> Private (link only)</label>
+    <button class="primary">Open a table</button>
   </form>
   <p id="note" role="status"></p>
-  <div class="head"><h2>Tables ouvertes</h2><span class="soft" id="count"></span></div>
+  <div class="head"><h2>Open tables</h2><span class="soft" id="count"></span></div>
   <ul id="tables"></ul>
-  <p class="empty" id="empty" hidden>Aucune table ouverte pour l'instant. Ouvre la première.</p>
+  <p class="empty" id="empty" hidden>No tables are open yet. Open the first one.</p>
   <footer>
-    Propulsé par <a href="https://github.com/Card-Forge/forge">Forge</a>, logiciel libre sous licence GPL-3.0 (<a href="https://github.com/Lipari1/forge">code source de ce site</a>).
-    Projet de fans gratuit, ni approuvé ni soutenu par Wizards of the Coast. Magic: The Gathering est une marque de Wizards of the Coast.
+    Powered by <a href="https://github.com/Card-Forge/forge">Forge</a>, free software under the GPL-3.0 license (<a href="https://github.com/Lipari1/forge">this site's source code</a>).
+    A free fan project, not approved or endorsed by Wizards of the Coast. Magic: The Gathering is a trademark of Wizards of the Coast.
   </footer>
 </main>
 <script>
@@ -63,13 +63,13 @@
 
   const message = document.cookie.match(/(?:^|; )message=(\w+)/)?.[1];
   document.cookie = 'message=; Path=/; Max-Age=0';
-  if (message === 'gone') { say("Cette table n'est plus ouverte."); history.replaceState(null, '', '/'); }
-  if (message === 'soon') say("L'hôte prépare la table. Tu entreras dès qu'elle sera prête.");
+  if (message === 'gone') { say("That table is no longer open."); history.replaceState(null, '', '/'); }
+  if (message === 'soon') say("The host is setting up the table. You will go in as soon as it is ready.");
 
   function state(t) {
-    if (t.state === 'starting') return 'Préparation…';
-    if (!t.open) return "En attente de l'hôte";
-    return t.players > 1 ? `${t.players} joueurs connectés` : `${t.players} joueur connecté`;
+    if (t.state === 'starting') return 'Starting…';
+    if (!t.open) return "Waiting for the host";
+    return t.players === 1 ? '1 player connected' : `${t.players} players connected`;
   }
 
   function row(t) {
@@ -80,15 +80,15 @@
     name.textContent = t.name;
     const line = document.createElement('span');
     line.className = 'soft';
-    line.textContent = state(t) + (t.public ? '' : ', privée');
+    line.textContent = state(t) + (t.public ? '' : ', private');
     what.append(name, line);
     const acts = document.createElement('div');
     acts.className = 'acts';
     if (t.mine) {
       const shut = document.createElement('button');
-      shut.textContent = 'Fermer';
+      shut.textContent = 'Close';
       shut.onclick = async () => {
-        if (!confirm(`Fermer « ${t.name} » ? La partie en cours sera perdue.`)) return;
+        if (!confirm(`Close “${t.name}”? The game in progress will be lost.`)) return;
         await fetch(`/api/tables/${t.id}`, { method: 'DELETE' });
         refresh();
       };
@@ -98,7 +98,7 @@
       const go = document.createElement('a');
       go.className = t.mine ? 'button primary' : 'button';
       go.href = `/t/${t.id}`;
-      go.textContent = t.mine ? 'Entrer' : 'Rejoindre';
+      go.textContent = t.mine ? 'Enter' : 'Join';
       acts.append(go);
     }
     li.append(what, acts);
@@ -111,13 +111,13 @@
     try {
       answer = await (await fetch('/api/tables')).json();
     } catch {
-      return say('Le serveur ne répond pas. Nouvel essai…');
+      return say('The server is not responding. Trying again…');
     }
     const mine = answer.tables.find(t => t.mine);
     if (entering && mine?.state === 'ready') return location.assign(`/t/${mine.id}`);
-    if (entering && !mine) { entering = null; say("La table n'a pas pu démarrer. Réessaie."); }
+    if (entering && !mine) { entering = null; say("The table could not start. Try again."); }
     form.querySelector('button').disabled = !!mine || answer.used >= answer.max;
-    el('count').textContent = `${answer.used} sur ${answer.max}`;
+    el('count').textContent = `${answer.used} of ${answer.max}`;
     // Redrawn only on a change, so that the focus stays on a button while the list is polled
     const now = JSON.stringify(answer.tables);
     if (now !== shown) {
@@ -137,9 +137,9 @@
         body: JSON.stringify({ name: form.name.value, public: !form.private.checked }),
       });
       const answer = await reply.json();
-      if (reply.ok) { entering = answer.table.id; say('Ta table se prépare, cela prend quelques secondes.'); } else say(answer.error);
+      if (reply.ok) { entering = answer.table.id; say('Your table is starting. This takes a few seconds.'); } else say(answer.error);
     } catch {
-      say('Le serveur ne répond pas. Réessaie.');
+      say('The server is not responding. Try again.');
     }
     refresh();
   };

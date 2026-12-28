@@ -113,15 +113,18 @@ function fitCards(root: HTMLElement, rows: RowZones[]): void {
   // A phone sets a minimum card width in pixels. Below it a card cannot be read or tapped
   const minWidth = px(style, '--min-card-w');
   const minFit = minWidth ? Math.max(MIN_FIT, minWidth / w) : MIN_FIT;
-  const slotW = h * TAPPED_SCALE + 2 * air;
+  // A card drawn as its art is wider than it is tall, so turning it needs no more room (board.css)
+  const slotW = Math.max(w, h * TAPPED_SCALE) + 2 * air;
+  // A battle lies on its side at its full length, however the other cards are drawn
+  const lying = w * 88 / 63 - w;
   // A group's width at card size 1, on one line or split over two
   const groupUnit = (g: GroupStats, lines: number) => {
-    const total = g.slots * slotW + g.steps * w * fan + g.battles * (h - w);
+    const total = g.slots * slotW + g.steps * w * fan + g.battles * lying;
     // Two lines need at most half the total width plus the widest slot, because the second line holds what does not fit on the first
-    return lines === 1 ? total : total / 2 + slotW + g.depth * w * fan + (g.battles ? h - w : 0);
+    return lines === 1 ? total : total / 2 + slotW + g.depth * w * fan + (g.battles ? lying : 0);
   };
   // The gap between a group's two lines leaves room for an attacker on the back line to move forward, with its chevron
-  const lineGap = (fit: number) => 14 + (h - w * TAPPED_SCALE) / 2 * fit;
+  const lineGap = (fit: number) => 14 + Math.max(0, h - w * TAPPED_SCALE) / 2 * fit;
   const live = (z: Zone) => z.filter(g => g.slots > 0);
   const rowGap = (r: number) => px(fieldStyle, r === 1 ? '--row-gap-1' : '--row-gap-0') || (r === 1 ? 52 : 40);
   const zoneWidth = (z: Zone, s: Omit<Sized, 'raw'>, gap: number) =>
@@ -135,7 +138,9 @@ function fitCards(root: HTMLElement, rows: RowZones[]): void {
   const player = q(root, '.player');
   const block = getComputedStyle(player).position === 'absolute'
     ? Math.max(0, player.getBoundingClientRect().right + 16 - field.getBoundingClientRect().left - px(fieldStyle, 'padding-left')) : 0;
-  const room = width - block;
+  // The width at the right that the stack opens over, in the layout that has it on your half (board.css)
+  const stackSide = px(style, '--stack-side');
+  const room = width - block - stackSide;
   // A compact seat, like a phone's, shows the player's details in a row above the cards. The seat's padding surrounds both
   const header = root.classList.contains('compact') ? player.offsetHeight + 8 : minWidth ? player.offsetHeight : 0;
   const seatPad = px(style, 'padding-top') + px(style, 'padding-bottom');
@@ -255,8 +260,12 @@ function fitCards(root: HTMLElement, rows: RowZones[]): void {
     }, 0)
       + rowGap(r) * Math.max(0, zones.length - 1) + indent;
     // On a phone a row too wide for the board starts at its edge and scrolls
-    const shift = minWidth ? 0 : Math.min(block, Math.max(0, 2 * block + across - width));
+    const clear = Math.min(block, Math.max(0, 2 * block + across - width));
+    // Padding on one side moves a centred row by half of it, so this is how far left the row must go to end before the stack
+    const shift = minWidth ? 0 : Math.max(0, Math.min(clear, width - 2 * stackSide - across));
+    const back = minWidth || !stackSide ? 0 : Math.max(0, across + 2 * stackSide - width);
     row[0][0].el.parentElement?.style.setProperty('padding-left', shift ? `${shift}px` : '');
+    row[0][0].el.parentElement?.style.setProperty('padding-right', back && !shift ? `${back}px` : '');
   });
   rows.forEach((row, r) => row.forEach((zone, z) => {
     const s = chosen.sizes[r][z];

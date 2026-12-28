@@ -251,12 +251,15 @@ function drawPrompt(model: Model, actions: Actions): void {
   q(root, '.step').textContent = !p.priority && !p.paying && p.selectableMin > 1 ? `${step} · ${t('lblWebPromptPickedOf', p.highlighted.length, p.selectableMin)}` : step;
   // The host's line breaks are kept, because each line is a separate part: the source, what it does, what to do
   const body = (heading ? lines.slice(1) : lines).map(line => line.trim()).filter(line => line).join('\n');
-  setSymbolText(q(root, '.message'), body || (p.priority && p.ok.enabled ? priorityLine(model, p.ok.label) : ''));
+  setSymbolText(q(root, '.message'), body || (p.priority && p.ok.enabled ? priorityLine(model) : ''));
   renderPromptCard(q<HTMLImageElement>(root, '.prompt-card'), model, p.card);
   // Who goes first is answered on the board, under the coin (firstplayer.ts), and a desktop's opening hand in its panel (opening.ts). The prompt keeps only its message
   const elsewhere = !!p.starterChoice || (!!p.opening && !isPortrait());
   renderPlayerChoices(root, model, elsewhere ? [] : p.selectablePlayers ?? [], actions);
-  setButton(q<HTMLButtonElement>(root, '.ok'), elsewhere ? undefined : p.ok);
+  // With priority the button says what it does. The host's label is OK whether a spell waits to resolve or nothing does
+  const passes = p.priority && p.ok.enabled && p.ok.kind === 'ok';
+  setButton(q<HTMLButtonElement>(root, '.ok'), elsewhere ? undefined
+    : passes ? { ...p.ok, label: t(stackTopSource(model) ? 'lblWebPromptResolve' : 'lblWebPromptPass') } : p.ok);
   setButton(q<HTMLButtonElement>(root, '.cancel'), elsewhere ? undefined : p.cancel);
   // When declaring attackers, each button says what it will do. The host's OK label is the same whether nothing attacks or everything does
   const strike = p.ok.enabled && p.cancel.kind === 'alphaStrike';
@@ -297,10 +300,10 @@ function countAttacking(model: Model): number {
   return n;
 }
 
-function priorityLine(model: Model, pass: string): string {
+function priorityLine(model: Model): string {
   const source = deref(model, stackTopSource(model)) as CardView | undefined;
   const name = source && stateOf(model, source).Name;
-  return name ? t('lblWebPromptRespond', name, pass) : t('lblWebPromptAct', pass);
+  return name ? t('lblWebPromptRespondOrResolve', name) : t('lblWebPromptActOrPass');
 }
 
 /** Shows buttons for pickable players whose seat is not visible on the board. */

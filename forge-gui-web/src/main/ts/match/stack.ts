@@ -197,6 +197,11 @@ function renderStorm(stack: HTMLElement, count: number, stacked: boolean): void 
     return;
   }
   chip.style.right = '';
+  if (byId('match').dataset.spotlight) {
+    // Above the stack, because below it is the edge of the window
+    chip.style.top = `${stack.getBoundingClientRect().top - chip.offsetHeight - 8}px`;
+    return;
+  }
   chip.style.top = stack.hidden ? '' : `${stack.getBoundingClientRect().bottom + easing + 8}px`;
 }
 
@@ -214,6 +219,15 @@ function place(root: HTMLElement): void {
   }
   root.style.top = root.style.bottom = '';
   const hand = byId('hand').getBoundingClientRect();
+  if (byId('match').dataset.spotlight) {
+    // On your half, at the right, so no opponent is covered. It runs down beside the hand, or stops above a hand wide enough to reach it
+    const top = byId('me').getBoundingClientRect().top + 6;
+    root.style.top = `${Math.round(top)}px`;
+    const reach = Math.max(0, ...[...document.querySelectorAll('#hand > .card')].map(c => c.getBoundingClientRect().right));
+    const floor = reach + 8 > root.getBoundingClientRect().left ? hand.top - 8 : innerHeight - 12;
+    q(root, '.pile').style.setProperty('--stack-room', `${Math.max(120, floor - top - 56)}px`);
+    return;
+  }
   q(root, '.pile').style.setProperty('--stack-room', `${Math.max(120, hand.top - root.getBoundingClientRect().top - 48)}px`);
 }
 

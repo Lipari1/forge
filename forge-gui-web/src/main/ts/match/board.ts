@@ -25,6 +25,7 @@ import type { Actions } from '../actions';
 import type { CardView, GameEvent, PlayerView, ZoneType } from '../protocol';
 import { commandKind, renderEmblems } from './command';
 import { notePick, resetOverlay } from './overlay';
+import { strike } from './strike';
 import { resetStarter, showStarter, starterShowing, wentFirst } from './firstplayer';
 import { renderOpening, resetOpening } from './opening';
 import { announceTurn, resetTurnBanner } from './turnbanner';
@@ -98,6 +99,7 @@ export function renderMatch(model: Model, actions: Actions, events: readonly Gam
   renderGameOver(model, g, actions);
   renderOpening(model, actions, events, wasStarting);
   animateCardMoves(model, events);
+  strike(events);
   slideSeats();
 }
 

@@ -265,7 +265,7 @@ html[data-motion="reduced"] .row > .group { transition: none; }
 .row.together { justify-content: safe center; gap: 52px; }
 .row.together > .group { flex: 0 0 auto; justify-content: center; }
 /* Every slot always reserves the extra width of a tapped card. Adding it on a tap would shift the whole row. */
-.group > .slot { --slot-m: calc(((var(--card-h) * .9 - var(--card-w)) / 2 + var(--slot-gap)) * var(--fit, 1)); margin-inline: var(--slot-m); }
+.group > .slot { --slot-m: calc((max(0px, (var(--card-h) * .9 - var(--card-w)) / 2) + var(--slot-gap)) * var(--fit, 1)); margin-inline: var(--slot-m); }
 /* A group too wide at the smallest size overlaps its slots by --overlap (battlefield.ts). The right margin is cut, so a wrapped line still starts at the group's edge. */
 .group > .slot:not(:last-child) { margin-right: calc(var(--slot-m) - var(--overlap, 0px)); }
 /* Each overlapped slot is drawn whole above the one before it, attackers and attachments included. The card under the pointer comes to the front. */
@@ -1006,7 +1006,7 @@ html[data-motion="reduced"] .battlefield .card.flying:not(.tapped) { animation: 
 /* Summoning sickness greys the art. At your untap the colour fades back instead of switching at once. */
 .card > img, .card .frame { transition: filter .3s ease; }
 /* The text frame is under the image, so the card can be read while its image loads or when it has none */
-.card > img { position: relative; z-index: 1; width: 100%; height: 100%; border-radius: var(--radius); display: block; object-fit: cover; }
+.card > img { position: relative; z-index: 1; width: 100%; height: 100%; border-radius: var(--radius); display: block; object-fit: cover; object-position: top; }
 .card .cost-badge { display: none; }
 /* The text face is clipped to the card, because a long type line on a small card would otherwise stick out below it */
 .card .frame { position: absolute; inset: 0; display: grid; gap: 2px; padding: 6px; font-size: 10px; align-content: start; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); }
@@ -1542,3 +1542,19 @@ html[data-motion="reduced"] .avatar.hit, html[data-motion="reduced"] .avatar.hit
   #match[data-spotlight="theirs"][data-opponents="3"] #opponent.many > .lead { grid-column: 1 / 3; grid-row: 1; }
   #match[data-spotlight="mine"][data-opponents="3"] #opponent.many > .seat:nth-child(1) { grid-column: 1 / 3; }
 }
+
+/* Permanents drawn as their art, as in Arena. The card is cut under its type line, so its name, art and type stay in view and the space its text took makes every card
+   larger. The preview has the whole card. The height is a plain length, because battlefield.ts reads it */
+html[data-board-cards="art"]:not([data-form="portrait"]) #match .seat { --card-h: 80px; }
+/* A battle is read sideways, so it keeps its whole face */
+html[data-board-cards="art"]:not([data-form="portrait"]) #match .seat .card.sideways { --card-h: 123px; }
+/* Turning a card that is nearly square shows less than turning a tall one, so a tapped card is darker too */
+html[data-board-cards="art"]:not([data-form="portrait"]) #match .seat .card.tapped > :is(img, .frame) { filter: brightness(.62) saturate(.8); }
+
+/* The stack opens on your half, over the width battlefield.ts keeps clear of your cards (--stack-side) */
+#match[data-spotlight] { --stack-w: 132px; }
+#match[data-spotlight] #me { --stack-side: 168px; }
+
+/* A creature lunging at what it hit passes over the other seats (strike.ts) */
+.slot.striking { z-index: 9; }
+.seat.striking { position: relative; z-index: 20; }
