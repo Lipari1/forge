@@ -2,12 +2,15 @@ package forge.game.ability.effects;
 
 import com.google.common.collect.Lists;
 import com.google.common.collect.Maps;
+import forge.game.GameLogEntryType;
 import forge.game.PlanarDice;
 import forge.game.ability.AbilityKey;
 import forge.game.ability.AbilityUtils;
 import forge.game.ability.SpellAbilityEffect;
 import forge.game.card.*;
 import forge.game.cost.Cost;
+import forge.game.event.GameEventAddLog;
+import forge.game.event.GameEventDiceResult;
 import forge.game.event.GameEventRollDice;
 import forge.game.event.GameEventRollDie;
 import forge.game.player.Player;
@@ -187,6 +190,11 @@ public class RollDiceEffect extends SpellAbilityEffect {
         return stringBuilder.toString();
     }
 
+    private static void fireResult(SpellAbility sa, Player player, int sides, List<DieRollResult> results, List<Integer> ignored) {
+        player.getGame().fireEvent(new GameEventDiceResult(player.getView(), sa == null ? null : CardView.get(sa.getHostCard()), sides,
+                List.copyOf(getFinalResults(results)), List.copyOf(ignored)));
+    }
+
     public static int rollDiceForPlayer(SpellAbility sa, Player player, int amount, int sides) {
         boolean toVisitAttractions = sa != null && sa.hasParam("ToVisitYourAttractions");
         return rollDiceForPlayer(sa, player, amount, sides, 0, 0, null, toVisitAttractions);
@@ -210,6 +218,11 @@ public class RollDiceEffect extends SpellAbilityEffect {
         }
         List<DieRollResult> resultsList = getResultsList(naturalRolls, sides, player);
         List<StaticAbility> modsUsed = new ArrayList<>();
+
+        // The table sees the first roll too, if someone may reroll it
+        if (player.getGame().getPlayers().anyMatch(p -> !StaticAbilityRollDiceMod.getDiceRerollAbilities(player, p, resultsList).isEmpty())) {
+            fireResult(sa, player, sides, resultsList, ignored);
+        }
 
         // Reroll Phase:
         for (Player p: player.getGame().getPlayersInTurnOrder(player)) {
@@ -284,6 +297,8 @@ public class RollDiceEffect extends SpellAbilityEffect {
                         StringUtils.join(getNaturalResults(resultsList), ", ")));
             }
             player.getGame().getAction().notifyOfValue(sa, player, sb.toString(), null);
+            player.getGame().fireEvent(new GameEventAddLog(GameLogEntryType.STACK_RESOLVE, sb.toString().replace("\r\n", ". ")));
+            fireResult(sa, player, sides, resultsList, ignored);
             player.addDieRollThisTurn(getFinalResults(resultsList));
         }
 

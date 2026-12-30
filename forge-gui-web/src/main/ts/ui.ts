@@ -76,6 +76,8 @@ export interface UiState {
   locked: boolean;
   /** The list of this turn's actions to go back to is open. */
   takeBack: boolean;
+  /** Asking everyone to concede to your infinite combo is being confirmed. */
+  comboAsk: boolean;
   /** The hand is open as a drawer over the board, on a phone. */
   handOpen: boolean;
   /** For layouts that show one opponent at a time. These hold the shown seat, the turn the player last chose one, and whether the phone's seat list is open. */
@@ -125,6 +127,7 @@ export const ui: UiState = {
   inspect: false,
   locked: false,
   takeBack: false,
+  comboAsk: false,
   handOpen: false,
   openSeat: null,
   zonesFor: null,
@@ -227,6 +230,7 @@ export function resetMatchUi(): void {
   ui.inspect = false;
   ui.locked = false;
   ui.takeBack = false;
+  ui.comboAsk = false;
   ui.handOpen = false;
   ui.openSeat = null;
   ui.zonesFor = null;

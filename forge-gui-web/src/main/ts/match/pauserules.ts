@@ -20,6 +20,7 @@ export function worthSeeing(events: GameEvent[], localPlayers: number[]): boolea
       case 'stackAdded':
       case 'stackResolved':
         return !mine(e.player);
+      case 'diceRolled':
       case 'cardDamaged':
       case 'playerDamaged':
       case 'lifeChanged':

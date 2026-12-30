@@ -21,6 +21,7 @@ import forge.game.card.Card;
 import forge.game.card.CardView;
 import forge.game.combat.Combat;
 import forge.game.combat.CombatUtil;
+import forge.game.combat.IncomingDamage;
 import forge.game.event.GameEventCombatChanged;
 import forge.game.player.Player;
 import forge.game.zone.ZoneType;
@@ -161,6 +162,7 @@ public class InputBlock extends InputSyncronizedBase {
         }
 
         if (isCorrectAction) {
+            IncomingDamage.update(card.getGame());
             card.getGame().fireEvent(new GameEventCombatChanged());
         }
 

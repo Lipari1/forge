@@ -720,8 +720,18 @@ public class WebGuiGame extends NetworkGuiGame {
         send(new Flash());
     }
 
+    /** Whether the engine's message says what a player rolled. */
+    private boolean isDiceResult(final String message) {
+        return getGameView() != null && getGameView().getPlayers().stream()
+                .anyMatch(p -> message.contains(Localizer.getInstance().getMessage("lblPlayerRolledResult", p.getName(), "")));
+    }
+
     @Override
     public void message(final String message, final String title) {
+        // The dice themselves are shown to the whole table (dice.ts)
+        if (isDiceResult(message)) {
+            return;
+        }
         send(new Notice(title, message, false));
     }
 
@@ -1064,7 +1074,7 @@ public class WebGuiGame extends NetworkGuiGame {
         final List<PlayerView> waitingFor = update.entries().stream().filter(e -> e.vote() == DrawOffer.Vote.PENDING)
                 .map(TakeBackMessage.Entry::player).filter(Objects::nonNull).toList();
         final boolean mine = update.asker() != null && isLocalPlayer(update.asker());
-        final TakeBack state = new TakeBack(update.asker(), open, mine, open && waitingFor.stream().anyMatch(this::isLocalPlayer),
+        final TakeBack state = new TakeBack(update.asker(), update.claim(), open, mine, open && waitingFor.stream().anyMatch(this::isLocalPlayer),
                 update.undone(), update.revealed(), update.seconds(), waitingFor);
         takeBack = open ? state : null;
         send(state);
@@ -1073,16 +1083,18 @@ public class WebGuiGame extends NetworkGuiGame {
         }
         final Localizer loc = Localizer.getInstance();
         final String asker = update.asker() == null ? "" : update.asker().getName();
+        final String refused = loc.getMessage(update.claim() ? "lblWebComboRefused" : "lblWebBackRefused");
         switch (update.result()) {
-            case ACCEPTED -> send(new Notice(loc.getMessage("lblWebBackAgreed"), loc.getMessage("lblWebBackAgreedText", asker), false));
-            case EXPIRED -> send(new Notice(loc.getMessage("lblWebBackRefused"), loc.getMessage("lblWebBackNoAnswer",
+            case ACCEPTED -> send(update.claim() ? new Notice(loc.getMessage("lblWebComboAgreed", asker), "", false)
+                    : new Notice(loc.getMessage("lblWebBackAgreed"), loc.getMessage("lblWebBackAgreedText", asker), false));
+            case EXPIRED -> send(new Notice(refused, loc.getMessage("lblWebBackNoAnswer",
                     String.join(", ", waitingFor.stream().map(PlayerView::getName).toList())), false));
-            case DECLINED -> send(new Notice(loc.getMessage("lblWebBackRefused"), loc.getMessage("lblWebGameDeclined",
+            case DECLINED -> send(new Notice(refused, loc.getMessage("lblWebGameDeclined",
                     String.join(", ", update.entries().stream().filter(e -> e.vote() == DrawOffer.Vote.DECLINED && e.player() != null)
                             .map(e -> e.player().getName()).toList())), false));
             case GONE, TOO_SOON -> {
                 if (mine) {
-                    send(new Notice(loc.getMessage("lblWebBackRefused"), loc.getMessage(
+                    send(new Notice(refused, loc.getMessage(
                             update.result() == TakeBackMessage.Result.GONE ? "lblWebBackGone" : "lblWebBackTooSoon"), false));
                 }
             }

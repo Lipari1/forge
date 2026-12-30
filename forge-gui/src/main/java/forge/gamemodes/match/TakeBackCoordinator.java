@@ -17,7 +17,7 @@ import forge.game.undo.TurnHistory;
 import forge.gui.interfaces.IGuiGame;
 import forge.player.PlayerControllerHuman;
 
-/** Lets a player ask the table to go back to an earlier point of the turn. Every other human still in the game must agree. */
+/** Lets a player ask the table to go back to an earlier point of the turn, or to concede to an infinite combo. Every other human still in the game must agree. */
 public final class TakeBackCoordinator {
     /** How long the table has to answer. No answer is a no, so an absent player cannot be overruled, or hold the game up. */
     static final int SECONDS = 30;
@@ -31,7 +31,8 @@ public final class TakeBackCoordinator {
         return t;
     });
 
-    private record Vote(DrawOffer offer, int step, List<String> undone, boolean revealed) { }
+    /** claim: the others are asked to concede, and step and undone are not used. */
+    private record Vote(DrawOffer offer, boolean claim, int step, List<String> undone, boolean revealed) { }
 
     private static final Map<Game, Vote> VOTES = new WeakHashMap<>();
     private static final Map<Player, Long> REFUSED = new WeakHashMap<>();
@@ -45,6 +46,7 @@ public final class TakeBackCoordinator {
         switch (action) {
             case LIST -> toGui(player, gui -> gui.showTakeBackSteps(list(game)));
             case REQUEST -> request(game, player, step == null ? 0 : step);
+            case CLAIM_WIN -> claim(game, player);
             case ACCEPT, DECLINE -> {
                 final Vote vote = VOTES.get(game);
                 if (vote != null) {
@@ -81,17 +83,31 @@ public final class TakeBackCoordinator {
         final List<Player> others = new ArrayList<>(game.getPlayers());
         others.remove(asker);
         final DrawOffer offer = new DrawOffer(asker, others);
-        final Vote vote = new Vote(offer, step, undone, target != null && target.revealed());
+        final Vote vote = new Vote(offer, false, step, undone, target != null && target.revealed());
         if (target == null) {
             broadcast(game, vote, TakeBackMessage.Result.GONE);
             return;
         }
-        final Long refused = REFUSED.get(asker);
+        open(game, vote);
+    }
+
+    private static void claim(final Game game, final Player asker) {
+        if (VOTES.containsKey(game)) {
+            return;
+        }
+        final List<Player> others = new ArrayList<>(game.getPlayers());
+        others.removeIf(asker::sameTeam);
+        open(game, new Vote(new DrawOffer(asker, others), true, 0, List.of(), false));
+    }
+
+    private static void open(final Game game, final Vote vote) {
+        final DrawOffer offer = vote.offer();
+        final Long refused = REFUSED.get(offer.getOfferer());
         if (refused != null && System.nanoTime() - refused < PAUSE_NANOS) {
             broadcast(game, vote, TakeBackMessage.Result.TOO_SOON);
             return;
         }
-        for (final Player p : others) {
+        for (final Player p : List.copyOf(offer.getVotes().keySet())) {
             if (p.getController() instanceof PlayerControllerAi) {
                 offer.record(p, true);
             }
@@ -121,6 +137,15 @@ public final class TakeBackCoordinator {
             broadcast(game, vote, TakeBackMessage.Result.DECLINED);
             return;
         }
+        if (vote.claim()) {
+            broadcast(game, vote, TakeBackMessage.Result.ACCEPTED);
+            for (final Player p : List.copyOf(vote.offer().getVotes().keySet())) {
+                p.concede();
+            }
+            game.getAction().checkGameOverCondition();
+            DrawOfferCoordinator.releaseInputQueues(game);
+            return;
+        }
         // The turn went on while the others voted, and may be over
         if (game.getUndoManager().turnHistory().steps(game).stream().noneMatch(s -> s.id() == vote.step())) {
             broadcast(game, vote, TakeBackMessage.Result.GONE);
@@ -139,7 +164,7 @@ public final class TakeBackCoordinator {
     private static void broadcast(final Game game, final Vote vote, final TakeBackMessage.Result result) {
         final List<TakeBackMessage.Entry> entries = new ArrayList<>();
         vote.offer().getVotes().forEach((p, v) -> entries.add(new TakeBackMessage.Entry(p.getView(), v)));
-        final TakeBackMessage.Status update = new TakeBackMessage.Status(vote.offer().getOfferer().getView(), List.copyOf(vote.undone()),
+        final TakeBackMessage.Status update = new TakeBackMessage.Status(vote.offer().getOfferer().getView(), vote.claim(), List.copyOf(vote.undone()),
                 vote.revealed(), SECONDS, entries, result);
         for (final Player p : game.getRegisteredPlayers()) {
             toGui(p, gui -> gui.updateTakeBack(update));

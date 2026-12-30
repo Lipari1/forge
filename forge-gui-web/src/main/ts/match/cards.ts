@@ -102,7 +102,7 @@ export function updateCard(el: HTMLElement, model: Model, card: CardView): void 
   numberPick(el, pickNumber(model, card.$key));
   const attacking = !!card.Attacking && combatShown(model);
   el.classList.toggle('attacking', attacking);
-  // On a phone, an attacker gets a tag when a tap on your creature will block it. The game may have picked that attacker for you
+  // An attacker gets a tag when a click on your creature will block it. The game may have picked that attacker for you
   const blockThis = attacking && game(model)?.Phase === 'COMBAT_DECLARE_BLOCKERS' && (model.prompt?.highlighted ?? []).includes(card.$key);
   q(el, '.combat-tag').textContent = blockThis ? t('lblWebPortraitBlockingThis') : '';
   el.classList.toggle('blocking', !!card.Blocking);

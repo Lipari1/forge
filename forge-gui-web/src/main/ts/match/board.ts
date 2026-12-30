@@ -14,6 +14,9 @@ import { followPointer, hoverPlayer, hoverable, inspectCard, inspectPlayer } fro
 import { foldStack, renderStack, resetStack } from './stack';
 import { renderPlanes } from './planes';
 import { isArchenemy, renderOngoing, resetSchemes, revealSchemes } from './schemes';
+import { showIncoming } from './combatinfo';
+import { clearDice, showDice } from './dice';
+import { renderStepNote } from './stepnote';
 import { renderPhaseBar, stopWaiting } from './phasebar';
 import { createCard, forgetPictures, numberPick, updateCard, type CardClick } from './cards';
 import { playerAvatarUrl, playerSleeveUrl, cssUrl, ROBOT_ICON } from '../avatarsleeves';
@@ -91,6 +94,7 @@ export function renderMatch(model: Model, actions: Actions, events: readonly Gam
   renderOut(model);
   announceTurn(model, g);
   renderPhaseBar(model, g, actions);
+  renderStepNote(model, g);
   renderPlanes(model, actions);
   revealSchemes(model);
   renderHand(model, me(model), select);
@@ -99,6 +103,7 @@ export function renderMatch(model: Model, actions: Actions, events: readonly Gam
   renderOpening(model, actions, events, wasStarting);
   animateCardMoves(model, events);
   strike(events);
+  showDice(model, events);
   slideSeats();
 }
 
@@ -447,6 +452,7 @@ function renderSeat(root: HTMLElement, model: Model, player: PlayerView | undefi
   }
   avatar.classList.toggle('ai', !!player.IsAI);
   root.style.setProperty('--sleeve', cssUrl(playerSleeveUrl(player)));
+  showIncoming(avatar, model, player);
   showLife(q(root, '.life'), avatar, player.Life ?? 0, isLocal(model, player));
   q(root, '.name .who').textContent = player.Name ?? '';
   q(root, '.name').title = player.Name ?? '';
@@ -676,6 +682,7 @@ function castFromCommand(model: Model, cards: CardView[]): CardView[] {
 /** Clears the state kept per game. A new game then announces its first turn even when the same player starts it. */
 export function resetTable(): void {
   resetTurnBanner();
+  clearDice();
   resetMotion();
   stopWaiting();
   forgetPictures();

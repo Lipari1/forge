@@ -58,7 +58,23 @@ export function TakeBackVote({ model, actions }: { model: Model; actions: Action
   const ask = model.takeBack;
   if (!ask) return null;
   if (!ask.waitingOnMe) {
-    return <div class="back-waiting" role="status">{t('lblWebBackWaiting', ask.waitingFor.map(r => nameOf(model, r)).join(', '))}</div>;
+    return <div class="back-waiting" role="status">{t(ask.claim ? 'lblWebComboWaiting' : 'lblWebBackWaiting', ask.waitingFor.map(r => nameOf(model, r)).join(', '))}</div>;
+  }
+  if (ask.claim) {
+    const who = nameOf(model, ask.asker);
+    return (
+      <Backdrop>
+        <div class="dialog take-back" role="alertdialog" aria-label={t('lblWebComboAsks', who)}>
+          <h3>{t('lblWebComboAsks', who)}</h3>
+          <p class="hint">{t('lblWebComboAsksText', who)}</p>
+          <div class="back-time" style={{ '--time': `${ask.seconds}s` }} />
+          <div class="actions">
+            <button onClick={() => actions.takeBack('DECLINE')}>{t('lblWebComboPlayOn')}</button>
+            <button class="primary" onClick={() => actions.takeBack('ACCEPT')}>{t('lblConcede')}</button>
+          </div>
+        </div>
+      </Backdrop>
+    );
   }
   return (
     <Backdrop>
@@ -72,6 +88,24 @@ export function TakeBackVote({ model, actions }: { model: Model; actions: Action
         <div class="actions">
           <button onClick={() => actions.takeBack('DECLINE')}>{t('lblDecline')}</button>
           <button class="primary" onClick={() => actions.takeBack('ACCEPT')}>{t('lblWebBackAgree')}</button>
+        </div>
+      </div>
+    </Backdrop>
+  );
+}
+
+/** Confirms before the table is asked to concede to an infinite combo. Against computer players only, it wins at once. */
+export function ComboQuestion({ model, actions }: { model: Model; actions: Actions }) {
+  const close = () => changeUi(u => { u.comboAsk = false; });
+  const asksSomeone = players(model).some(p => p.$key !== me(model)?.$key && !p.IsAI && !p.HasLost);
+  return (
+    <Backdrop dismiss={close} escape>
+      <div class="dialog take-back" role="dialog" aria-label={t('lblWebComboTitle')}>
+        <h3>{t('lblWebComboTitle')}</h3>
+        <p class="hint">{asksSomeone ? t('lblWebComboText', 30) : t('lblWebComboTextAlone')}</p>
+        <div class="actions">
+          <button onClick={close}>{t('lblCancel')}</button>
+          <button class="primary" onClick={() => { close(); actions.takeBack('CLAIM_WIN'); }}>{t(asksSomeone ? 'lblWebComboAsk' : 'lblWebComboWin')}</button>
         </div>
       </div>
     </Backdrop>

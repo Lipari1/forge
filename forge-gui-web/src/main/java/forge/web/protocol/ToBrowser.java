@@ -99,9 +99,9 @@ public final class ToBrowser {
     public record TakeBackSteps(List<TakeBackStep> steps) {
     }
 
-    /** Someone asked the table to go back: what would be undone, newest first, and who has not answered. The browser clears it when it closes. */
+    /** Someone asked the table to go back, or, if claim is true, to concede to their infinite combo: what would be undone, newest first, and who has not answered. The browser clears it when it closes. */
     @Message("takeBack")
-    public record TakeBack(@Nullable PlayerView asker, boolean open, boolean mine, boolean waitingOnMe, List<String> undone, boolean revealed,
+    public record TakeBack(@Nullable PlayerView asker, boolean claim, boolean open, boolean mine, boolean waitingOnMe, List<String> undone, boolean revealed,
             int seconds, List<PlayerView> waitingFor) {
     }
 
@@ -463,6 +463,11 @@ public final class ToBrowser {
     /** A player kept an opening hand of this many cards. */
     @Event("keptHand")
     public record KeptHand(PlayerView player, int cards) {
+    }
+
+    /** What a player's dice came to. ignored are the rolls that do not count. */
+    @Event("diceRolled")
+    public record DiceRolled(PlayerView player, @Nullable CardView source, int sides, List<Integer> results, List<Integer> ignored) {
     }
 
     static final List<Class<? extends Record>> EVENTS = MessageJson.marked(Event.class);

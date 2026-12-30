@@ -6,6 +6,7 @@ import { combatShown, derefAll, game, me, stateOf, type Model } from '../model';
 import { declaringBlocks } from './combatdrag';
 import { ICONS } from '../icons';
 import { mergeInto, spreadFrom } from './motion';
+import { blockNumbers, showBlockNumbers } from './combatinfo';
 import { chargingAtPlayer, stackTargets } from './overlay';
 import { q, make } from '../dom';
 import { isZoomed, updateZoom } from './boardzoom';
@@ -46,8 +47,9 @@ export function renderBattlefield(root: HTMLElement, model: Model, player: numbe
     creatures: [...of('creatures').filter(s => !s.top.Token), ...of('creatures').filter(s => s.top.Token)], far: of('far'),
   };
   const charging = chargingAtPlayer(model);
+  const blocks = blockNumbers(model);
   for (const [name, list] of Object.entries(groups)) {
-    reconcile(q(root, `.${name}`), list, s => s.top.$key, createSlot, (el, s) => updateSlot(el, model, s, select, charging));
+    reconcile(q(root, `.${name}`), list, s => s.top.$key, createSlot, (el, s) => updateSlot(el, model, s, select, charging, blocks));
   }
   const stats = (name: Group): GroupStats => {
     const list = groups[name];
@@ -59,7 +61,8 @@ export function renderBattlefield(root: HTMLElement, model: Model, player: numbe
       battles: list.filter(s => /Battle/.test(stateOf(model, s.top).Type ?? '')).length,
     };
   };
-  fitCards(root, [[[stats('lands')], [stats('support')]], [[stats('creatures')], [stats('far')]]]);
+  const charge = [...groups.creatures, ...groups.far].some(s => s.top.Attacking) && combatShown(model);
+  fitCards(root, [[[stats('lands')], [stats('support')]], [[stats('creatures')], [stats('far')]]], charge);
   updateZoom(root);
   // The cards resize with a transition, so the zoom control measures them again once they settle
   clearTimeout(rezoom.get(root));
@@ -71,6 +74,8 @@ const MIN_FIT = 0.42;
 /** Cards on an empty board start at this size and shrink as the board fills, as in Arena. */
 const MAX_FIT = 1.4;
 const STEP = 0.02;
+/** While a player attacks, their other permanents shrink to this share of the size, so the attackers have the room. */
+const BACK_ROW = 0.62;
 /** A zone splits onto a second line only when its cards grow by this much. This stops one card added or removed from switching it back and forth. */
 const TWO_LINE_GAIN = 0.08;
 const TWO_LINE_BELOW = 0.72;
@@ -99,7 +104,7 @@ type RowZones = Zone[];
 interface Sized { fit: number; lines: number; raw: number; }
 
 /** Sizes each zone separately. It measures the seat, not the cards, so the new card size cannot change the measurement. */
-function fitCards(root: HTMLElement, rows: RowZones[]): void {
+function fitCards(root: HTMLElement, rows: RowZones[], charge: boolean): void {
   const field = q(root, '.battlefield');
   const style = getComputedStyle(root);
   const fieldStyle = getComputedStyle(field);
@@ -207,18 +212,20 @@ function fitCards(root: HTMLElement, rows: RowZones[]): void {
 
   // A phone has less spare space and sets it in --fit-spare
   const spare = px(fieldStyle, '--fit-spare') || 32 + 24;
+  const back = (cap: number) => (charge && !minWidth ? Math.max(minFit, cap * BACK_ROW) : cap);
   // Each layout that fits the height is scored by its smallest raw zone size, before the minimum is applied. So less overflow wins
   const tried: { cap: number; sizes: Sized[][]; smallest: number; split: number }[] = [];
   for (let cap = MAX_FIT; cap >= minFit - 1e-9; cap -= STEP) {
-    const rowA = [layRow(0, cap, false), layRow(0, cap, true)];
+    const backCap = back(cap);
+    const rowA = [layRow(0, backCap, false), layRow(0, backCap, true)];
     const rowB = [layRow(1, cap, false), layRow(1, cap, true)];
     for (const a of rowA) {
       for (const b of rowB) {
         const sizes = [a, b];
         // The spare space (32px above the rows and 24px between them) is needed because a board filled to the pixel scrolls after rounding
-        const tall = rowHeight(0, sizes[0], cap) + rowHeight(1, sizes[1], cap) + spare;
+        const tall = rowHeight(0, sizes[0], backCap) + rowHeight(1, sizes[1], cap) + spare;
         if (tall > height(cap)) continue;
-        const flat = sizes.flat();
+        const flat = charge ? b : sizes.flat();
         tried.push({ cap, sizes, smallest: Math.min(...flat.map(s => s.raw)), split: flat.filter(s => s.lines === 2).length });
       }
     }
@@ -460,7 +467,7 @@ function createSlot(): HTMLElement {
   return el;
 }
 
-function updateSlot(el: HTMLElement, model: Model, slot: Slot, select: CardClick, charging: Set<number>): void {
+function updateSlot(el: HTMLElement, model: Model, slot: Slot, select: CardClick, charging: Set<number>, blocks: Map<number, number[]>): void {
   // The card the others are attached to comes last, so it is drawn over them
   const cards = [...slot.attached, slot.top];
   reconcile(el, cards, c => c.$key, () => createCard(select), (c, card) => {
@@ -478,6 +485,9 @@ function updateSlot(el: HTMLElement, model: Model, slot: Slot, select: CardClick
   el.style.setProperty('--behind', String(behind(slot)));
   el.classList.toggle('attacking', !!slot.top.Attacking && combatShown(model));
   el.classList.toggle('charging', charging.has(slot.top.$key));
+  // Tokens and piles in an attack are drawn larger, with a count that can be read across the table (board.css)
+  el.classList.toggle('swarm', !!slot.top.Attacking && combatShown(model) && (!!slot.top.Token || slot.members.length > 1));
+  showBlockNumbers(el.lastChild as HTMLElement, blocks.get(slot.top.$key) ?? []);
   const sig = slot.sig;
   const opened = !!sig && ui.openPiles.has(sig);
   const spreadable = opened || (!!sig && slot.members.length > 1);

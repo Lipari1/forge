@@ -29,7 +29,7 @@ export interface PageActions {
   concede(): void;
   drawOffer(action: 'OFFER' | 'ACCEPT' | 'DECLINE'): void;
   /** Lists the points of this turn to go back to, asks the table to go back to one, or answers another player. */
-  takeBack(action: 'LIST' | 'REQUEST' | 'ACCEPT' | 'DECLINE', step?: number): void;
+  takeBack(action: 'LIST' | 'REQUEST' | 'CLAIM_WIN' | 'ACCEPT' | 'DECLINE', step?: number): void;
   autoDecisions(action: AutoDecisionAction, key?: string, on?: boolean): void;
   /** One of Forge's developer cheats, for the host's own seat. text is a game state to set up. */
   dev(action: DevAction, text?: string): void;

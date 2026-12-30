@@ -31,6 +31,7 @@ import forge.game.ability.effects.SkipPhaseEffect;
 import forge.game.card.*;
 import forge.game.combat.Combat;
 import forge.game.combat.CombatUtil;
+import forge.game.combat.IncomingDamage;
 import forge.game.cost.CostEnlist;
 import forge.game.cost.CostExert;
 import forge.game.event.*;
@@ -750,6 +751,7 @@ public class PhaseHandler implements IHasForgeLog {
 
         game.getTriggerHandler().resetActiveTriggers();
         game.updateCombatForView();
+        IncomingDamage.update(game);
         game.fireEvent(new GameEventCombatChanged());
     }
 
@@ -943,6 +945,7 @@ public class PhaseHandler implements IHasForgeLog {
         }
 
         game.updateCombatForView();
+        IncomingDamage.update(game);
         game.fireEvent(new GameEventCombatChanged());
     }
 
@@ -1308,6 +1311,7 @@ public class PhaseHandler implements IHasForgeLog {
     }
 
     private void updatePriorityForView() {
+        IncomingDamage.update(game);
         for (final Player p : game.getPlayers()) {
             p.setHasPriority(getPriorityPlayer() == p);
         }
@@ -1468,6 +1472,7 @@ public class PhaseHandler implements IHasForgeLog {
             combat = null;
         }
         game.updateCombatForView();
+        IncomingDamage.update(game);
     }
 
     public void setCombat(Combat combat) {

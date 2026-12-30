@@ -105,6 +105,10 @@ export function GameMenu({ model, actions, close, open, dev: atDev }: {
           onClick={() => { actions.drawOffer('OFFER'); close(); }}>
           <MenuIcon d={ICONS.draw} />{offer?.mine ? t('lblWebGameMenuDrawOffered') : t('lblOfferDraw')}
         </button>
+        <button type="button" role="menuitem" class="card-menu-item" disabled={model.spectating || model.gameOver || !!model.takeBack}
+          onClick={() => { close(); changeUi(u => { u.comboAsk = true; }); }}>
+          <MenuIcon d={ICONS.repeat} />{t('lblWebComboMenu')}
+        </button>
         <button type="button" role="menuitem" class="card-menu-item concede" onClick={() => {
           close();
           askConcede(model);

@@ -27,6 +27,7 @@ import forge.game.combat.AttackingBand;
 import forge.game.combat.Combat;
 import forge.game.combat.CombatExplainer;
 import forge.game.combat.CombatUtil;
+import forge.game.combat.IncomingDamage;
 import forge.game.event.GameEventCombatChanged;
 import forge.game.keyword.Keyword;
 import forge.game.player.Player;
@@ -378,6 +379,7 @@ public class InputAttack extends InputSyncronizedBase {
         // Can't reuse showMessage() — it also resets currentDefender.
         showSelection();
 
+        IncomingDamage.update(getController().getGame());
         getController().getGame().fireEvent(new GameEventCombatChanged());
 
         getController().getGui().showCombat(); // redraw sword icons

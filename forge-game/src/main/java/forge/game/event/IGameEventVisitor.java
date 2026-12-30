@@ -40,6 +40,7 @@ public interface IGameEventVisitor<T> {
     T visit(GameEventRandomLog event);
     T visit(GameEventRollDie event);
     T visit(GameEventRollDice event);
+    T visit(GameEventDiceResult event);
     T visit(GameEventScry event);
     T visit(GameEventShuffle event);
     T visit(GameEventSpeedChanged event);
@@ -102,6 +103,8 @@ public interface IGameEventVisitor<T> {
         public T visit(GameEventRandomLog event) { return null; }
         public T visit(GameEventRollDie event) { return null; }
         public T visit(GameEventRollDice event) { return null; }
+        @Override
+        public T visit(GameEventDiceResult event) { return null; }
         public T visit(GameEventScry event) { return null; }
         public T visit(GameEventShuffle event) { return null; }
         public T visit(GameEventSpeedChanged event) { return null; }

@@ -10,6 +10,7 @@ import forge.game.event.GameEventCardAttachment;
 import forge.game.event.GameEventCardChangeZone;
 import forge.game.event.GameEventCardCounters;
 import forge.game.event.GameEventCardDamaged;
+import forge.game.event.GameEventDiceResult;
 import forge.game.event.GameEventFlipCoin;
 import forge.game.event.GameEventMulligan;
 import forge.game.event.GameEventMulliganKept;
@@ -32,6 +33,7 @@ import forge.web.protocol.ToBrowser.CardCounters;
 import forge.web.protocol.ToBrowser.CardDamaged;
 import forge.web.protocol.ToBrowser.CardMoved;
 import forge.web.protocol.ToBrowser.CoinTossed;
+import forge.web.protocol.ToBrowser.DiceRolled;
 import forge.web.protocol.ToBrowser.KeptHand;
 import forge.web.protocol.ToBrowser.Mulliganed;
 import forge.web.protocol.ToBrowser.GameStarted;
@@ -120,6 +122,9 @@ final class BrowserEvents {
         }
         if (event instanceof GameEventMulliganKept e && e.player() != null) {
             return new KeptHand(e.player(), e.cards());
+        }
+        if (event instanceof GameEventDiceResult e && e.player() != null) {
+            return new DiceRolled(e.player(), e.source(), e.sides(), e.results(), e.ignored());
         }
         return null;
     }

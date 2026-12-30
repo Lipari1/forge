@@ -1,6 +1,6 @@
 // Everything outside the board is drawn with Preact. The board is drawn by hand (board.ts) because its layout is measured
 
-import { TakeBackDialog, TakeBackVote } from './match/takeback';
+import { ComboQuestion, TakeBackDialog, TakeBackVote } from './match/takeback';
 import { render } from 'preact';
 import { Menu, NamePrompt } from './menu';
 import { rememberedName } from './identity';
@@ -90,6 +90,7 @@ export function renderScreens(model: Model, actions: Actions): void {
     {page === 'match' && ui.gameMenu === 'devSetup' && <DevSetupDialog actions={actions} close={() => changeUi(u => { u.gameMenu = null; })} />}
     {page === 'match' && <DrawOfferQuestion model={model} actions={actions} />}
     {page === 'match' && ui.takeBack && <TakeBackDialog model={model} actions={actions} />}
+    {page === 'match' && ui.comboAsk && <ComboQuestion model={model} actions={actions} />}
     {page === 'match' && <TakeBackVote model={model} actions={actions} />}
     {page === 'match' && isPortrait() && ui.menuSheet && <MenuSheet model={model} />}
     {page !== 'match' && ui.importer && (

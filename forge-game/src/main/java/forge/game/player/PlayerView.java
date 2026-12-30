@@ -258,6 +258,18 @@ public class PlayerView extends GameEntityView {
     public boolean getHasPriority() {
         return get(TrackableProperty.HasPriority);
     }
+    /** Combat damage this player takes if nothing changes any more. */
+    public int getIncomingDamage() {
+        return get(TrackableProperty.IncomingDamage);
+    }
+    public int getIncomingPoison() {
+        return get(TrackableProperty.IncomingPoison);
+    }
+    public void setIncoming(final int damage, final int poison) {
+        set(TrackableProperty.IncomingDamage, damage);
+        set(TrackableProperty.IncomingPoison, poison);
+    }
+
     public void setHasPriority(final boolean val) {
         set(TrackableProperty.HasPriority, val);
     }

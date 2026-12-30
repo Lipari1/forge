@@ -16,6 +16,7 @@ import { boundKeys, shortcutKeys } from '../settings';
 import { isPortrait } from '../form';
 import { notePick } from './overlay';
 import { declaringBlocks } from './combatdrag';
+import { renderAttackOnMe } from './combatinfo';
 import { sourceName, splitQuestion } from './asking';
 import type { CardView, PlayerView, Prompt, PromptButton, Ref, StackItemView } from '../protocol';
 import { t } from '../text';
@@ -106,6 +107,7 @@ export function renderPrompt(model: Model, actions: Actions): void {
 
 function drawPrompt(model: Model, actions: Actions): void {
   const root = byId('prompt');
+  if (built) renderAttackOnMe(q(root, '.attack-on-me'), model);
   if (built) renderPicks(q(root, '.picks'), model, actions);
   if (!built) {
     root.innerHTML = `
@@ -123,6 +125,7 @@ function drawPrompt(model: Model, actions: Actions): void {
         <img class="prompt-card" alt="" hidden>
         <p class="message"></p>
       </div>
+      <div class="attack-on-me" hidden></div>
       <div class="choose-players" hidden></div>
       <div class="picks" hidden></div>
       <div class="buttons">

@@ -1594,3 +1594,64 @@ html[data-board-cards="art"]:not([data-form="portrait"]) #match .seat .card.tapp
 .back-time { height: 4px; border-radius: 2px; background: var(--accent); transform-origin: left; animation: back-time var(--time) linear forwards; }
 @keyframes back-time { to { transform: scaleX(0); } }
 .back-waiting { position: fixed; left: 50%; top: 14px; translate: -50% 0; z-index: 72; padding: 9px 18px; border: 1px solid var(--accent); border-radius: 999px; background: var(--surface); font-weight: 600; box-shadow: 0 6px 22px #000a; pointer-events: none; }
+
+/* The combat damage on its way to a player, on their portrait (combatinfo.ts) */
+.avatar .incoming { position: absolute; z-index: 4; left: 50%; top: -12px; translate: -50% 0; padding: 1px 9px; border-radius: 999px; background: #a3211a; border: 1px solid #ff8d7d; color: #fff;
+  font-size: 17px; font-weight: 800; line-height: 1.3; white-space: nowrap; box-shadow: 0 2px 10px #000c; pointer-events: none; }
+.incoming.lethal { background: #ff2d1c; border-color: #fff; box-shadow: 0 0 18px #ff3b2a; }
+.incoming.changed, .incoming-total b.changed { animation: incoming-changed .35s ease-out; }
+@keyframes incoming-changed { 40% { scale: 1.35; } }
+#prompt .attack-on-me { contain: inline-size; min-width: 0; padding: 8px 10px; border: 1px solid #c8493c; border-radius: 9px; background: #a3211a2e; }
+#prompt .attack-on-me[hidden] { display: none; }
+#prompt .attack-on-me.none { border-color: #3f9d63; background: #2c7a4a2e; }
+#prompt .attack-on-me.lethal { border-color: #ff5a48; background: #ff2d1c47; }
+.incoming-total { display: flex; align-items: center; gap: 11px; }
+.incoming-total > b { font-size: 34px; font-weight: 850; line-height: 1; color: #ff9a8b; font-variant-numeric: tabular-nums; }
+.attack-on-me.none .incoming-total > b { color: #7fdca2; }
+.incoming-total > span { display: grid; font-size: 13px; font-weight: 700; }
+.incoming-total small { color: var(--muted); font-size: 12px; font-weight: 600; }
+.attack-on-me ul { list-style: none; margin: 7px 0 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; font-size: 12.5px; }
+.attack-on-me li { display: flex; align-items: baseline; gap: 6px; }
+.attack-on-me li > b { min-width: 26px; font-size: 14px; }
+.attack-on-me li > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.attack-on-me li small { color: #7cb6ff; white-space: nowrap; }
+.attack-on-me li.blocked { opacity: .65; }
+
+/* An attacker and its blockers carry the same number and colour */
+.card .block-nos { position: absolute; left: -9px; top: -9px; z-index: 6; display: flex; gap: 2px; pointer-events: none; }
+.block-nos b { display: grid; place-items: center; min-width: 26px; height: 26px; border-radius: 50%; background: hsl(var(--hue) 75% 38%); border: 2px solid #fff; color: #fff; font-size: 14.5px; font-weight: 800; box-shadow: 0 2px 6px #000b; box-sizing: border-box; }
+
+/* Attacking tokens and piles are larger, and so is their count */
+.battlefield .slot { transition: transform .15s ease, scale .15s ease; }
+.slot.attacking.swarm { scale: 1.1; z-index: 4; }
+.slot.attacking.swarm .card.pile .count:not(.opened) { min-width: 40px; height: 32px; border-radius: 16px; background: #c02a1d; border-color: #ffb3a8; font-size: 21px; }
+
+/* Dice, for the whole table (dice.ts) */
+#dice-rolls { position: fixed; left: calc(50% - var(--side-w, 300px) / 2); top: 40%; translate: -50% -50%; z-index: 71; display: grid; gap: 10px; justify-items: center; pointer-events: none; }
+.dice-roll { padding: 12px 20px 16px; border: 1px solid var(--accent); border-radius: 14px; background: color-mix(in srgb, var(--surface) 94%, transparent); box-shadow: 0 10px 34px #000c; text-align: center; animation: dice-in .3s cubic-bezier(.2,.8,.3,1.2), dice-out .4s ease-in 5s forwards; }
+.dice-roll p { margin: 0 0 10px; font-size: 15px; font-weight: 700; }
+.dice-roll .roll-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px 9px; max-width: 520px; }
+.dice-roll .rolled { position: relative; display: grid; place-items: center; width: 50px; height: 50px; border-radius: 11px; background: #f4efe2; color: #1b1710; font-size: 25px; font-weight: 850; box-shadow: inset 0 -4px 0 #0002, 0 3px 9px #000a; animation: die-roll .55s cubic-bezier(.2,.7,.3,1); }
+.dice-roll .rolled::after { content: attr(data-sides); position: absolute; bottom: -9px; padding: 0 5px; border-radius: 6px; background: #1b1710; color: #f4efe2; font-size: 10px; font-weight: 700; }
+.dice-roll .rolled.best { background: var(--accent); }
+.dice-roll .rolled.ignored { opacity: .45; text-decoration: line-through; }
+.dice-sum { font-size: 24px; }
+@keyframes die-roll { from { rotate: -320deg; scale: .4; } }
+@keyframes dice-in { from { opacity: 0; scale: .8; } }
+@keyframes dice-out { to { opacity: 0; } }
+html[data-motion="reduced"] .dice-roll .rolled { animation: none; }
+
+/* The step under way, beside the phase pill (stepnote.ts) */
+#phase-strip .step-note { position: absolute; left: calc(50% + 212px); top: 50%; translate: 0 -50%; max-width: calc(50% - 325px); display: grid; gap: 1px; padding: 3px 12px; border-left: 3px solid var(--accent); border-radius: 4px; background: #0e1116c4; pointer-events: none; line-height: 1.25; }
+#phase-strip:has(.pill.open) .step-note, #phase-strip .step-note[hidden], html[data-form="portrait"] #phase-strip .step-note, #match:is(.starting, .pregame, .ending) .step-note { display: none; }
+.step-note > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.step-note b { font-size: 13px; }
+.step-note span { color: var(--muted); font-size: 12px; }
+.step-note.new { animation: step-new .5s ease-out; }
+@keyframes step-new { from { background: var(--accent); } }
+
+/* An attacker is tapped, but it is what everyone looks at: its art is not darkened, and its numbers stay upright */
+html[data-board-cards="art"]:not([data-form="portrait"]) #match .seat .card.tapped.attacking > :is(img, .frame) { filter: none; }
+.card.tapped :is(.block-nos b), .slot.attacking .card.tapped .count { rotate: -90deg; }
+html:not([data-form="portrait"]) .battlefield .card .combat-tag:not(:empty) { display: block; position: absolute; z-index: 7; left: 50%; top: 50%; translate: -50% -50%; padding: 3px 9px; border-radius: 999px; background: #2f7ff0; color: #fff; font-size: 12px; font-weight: 800; white-space: nowrap; box-shadow: 0 2px 8px #000b; }
+html:not([data-form="portrait"]) .battlefield .card.tapped .combat-tag { rotate: -90deg; }
